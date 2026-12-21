@@ -1,0 +1,36 @@
+{
+  "name": "ciprian-lab-notebook",
+  "version": "1.0.0",
+  "description": "Ciprian-Minodor Mitoceanu: a portfolio in the shape of a 3D lab notebook on an ML engineer's desk.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "shots": "node tools/capture-sites.mjs && python tools/optimize-shots.py"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ciprian-mx/portfolio.git"
+  },
+  "author": "Ciprian-Minodor Mitoceanu",
+  "license": "UNLICENSED",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/ciprian-mx/portfolio/issues"
+  },
+  "homepage": "https://github.com/ciprian-mx/portfolio#readme",
+  "dependencies": {
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
+    "roughjs": "^4.6.6",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.19.0",
+    "vite": "^8.4.5"
+  },
+  "private": true
+}
