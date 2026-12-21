@@ -517,9 +517,21 @@ export function phone() {
   function draw(on, time = '02:14') {
     const c = scr.getContext('2d');
     const w = scr.width, h = scr.height;
-    c.fillStyle = on ? '#141a33' : '#050608';
+    c.fillStyle = on ? '#141a33' : '#06070a';
     c.fillRect(0, 0, w, h);
     if (!on) {
+      // a sleeping screen still reads as glass: a soft diagonal sheen and the camera dot
+      const sheen = c.createLinearGradient(0, 0, w, h * 0.7);
+      sheen.addColorStop(0, 'rgba(255,255,255,0.10)');
+      sheen.addColorStop(0.45, 'rgba(255,255,255,0.025)');
+      sheen.addColorStop(0.46, 'rgba(255,255,255,0.055)');
+      sheen.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = sheen;
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = '#15171c';
+      c.beginPath();
+      c.arc(w / 2, 26, 9, 0, Math.PI * 2);
+      c.fill();
       tex.needsUpdate = true;
       return;
     }
@@ -533,7 +545,9 @@ export function phone() {
     c.font = `200 120px ${SANS}`;
     c.fillText(time, w / 2, 230);
     c.font = `500 26px ${SANS}`;
-    c.fillText('way past bedtime', w / 2, 280);
+    const hr = Number(time.slice(0, 2));
+    const mood = hr < 5 ? 'way past bedtime' : hr < 10 ? 'too early for gradients' : hr < 14 ? 'deadline in 3 hours' : hr < 19 ? 'one more epoch' : 'almost bedtime (lie)';
+    c.fillText(mood, w / 2, 280);
     c.fillStyle = 'rgba(255,255,255,0.88)';
     c.beginPath();
     c.roundRect(24, 360, w - 48, 150, 26);

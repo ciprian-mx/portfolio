@@ -14,6 +14,8 @@ export const ICON = {
   left: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M14.5 5.5 8 12l6.5 6.5"/></svg>',
   right: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M9.5 5.5 16 12l-6.5 6.5"/></svg>',
   down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 15.5h16M6 19.5h12M8 11.5 12 7.5l4 4M12 7.5v8"/></svg>',
+  zoomIn: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 15.5 21 21M10.5 7.6v5.8M7.6 10.5h5.8"/></svg>',
+  zoomOut: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 15.5 21 21M7.6 10.5h5.8"/></svg>',
   text: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 6h14M5 10h14M5 14h10M5 18h7"/></svg>',
 };
 
@@ -50,6 +52,7 @@ export function createHud({ audio }) {
       </div>
 
       <div class="tools tools--r">
+        <button type="button" class="round zoomer" data-act="zoom" aria-label="Zoom in to read" aria-pressed="false" data-tip="Zoom in (Z)">${ICON.zoomIn}</button>
         <button type="button" class="round" data-act="plain" aria-label="Text-only version" data-tip="Text version">${ICON.text}</button>
         <button type="button" class="round putdown" data-act="down" aria-label="Put the notebook down" data-tip="Put it down">${ICON.down}</button>
       </div>
@@ -114,6 +117,15 @@ export function createHud({ audio }) {
     root.dataset.mode = mode;
   }
 
+  const zoomBtn = q('[data-act="zoom"]');
+  function setZoom(on) {
+    zoomBtn.innerHTML = on ? ICON.zoomOut : ICON.zoomIn;
+    zoomBtn.setAttribute('aria-pressed', String(on));
+    zoomBtn.setAttribute('aria-label', on ? 'Zoom out' : 'Zoom in to read');
+    zoomBtn.dataset.tip = on ? 'Zoom out (Z)' : 'Zoom in (Z)';
+    root.dataset.zoom = on ? '1' : '';
+  }
+
   function setLight(on) {
     lightBtn.setAttribute('aria-pressed', String(on));
     lightBtn.setAttribute('aria-label', on ? 'Turn the light off' : 'Turn the light on');
@@ -141,6 +153,7 @@ export function createHud({ audio }) {
   return {
     setSpread,
     setMode,
+    setZoom,
     setLight,
     setEggs,
     toast,

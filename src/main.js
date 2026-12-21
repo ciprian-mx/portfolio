@@ -109,10 +109,11 @@ async function boot() {
   REST.y += DIM.BOARD * BOOK_SCALE; // the back board sits on the mat, not in it
   const REST_YAW = -0.1;
   const READ_TILT = 0.3;
-  const state = { mode: 'intro', pick: 0, pickTarget: 0, focus: 1, roll: 0, flapOpen: false, flapSide: 0, ptr: { x: innerWidth / 2, y: innerHeight / 2, sx: 0, sy: 0 } };
+  const state = { mode: 'intro', pick: 0, pickTarget: 0, focus: 1, roll: 0, flapOpen: false, flapSide: 0, look: { x: 0, z: 0 }, introD: 4000, zoom: 1, zoomTarget: 1, pan: { x: 0, y: 0 }, maxPan: { x: 0, y: 0 }, viewH: 1, ptr: { x: innerWidth / 2, y: innerHeight / 2, sx: 0, sy: 0 } };
 
   const AXIS_X = new THREE.Vector3(1, 0, 0);
-  const single = () => stage.size.aspect < 0.8;
+  // one page at a time on phones and narrow windows, where a whole spread would shrink the text below ~10px
+  const single = () => stage.size.aspect < 0.8 || stage.size.w < 900;
 
   function introPose(outPos, outTarget) {
     // frame the notebook and its neighbours, from a little in front of the desk
@@ -120,9 +121,12 @@ async function boot() {
     outTarget.set(portrait ? 0 : 60, 0, portrait ? -60 : -200);
     const vfov = (camera.fov * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * stage.size.aspect);
-    const wide = portrait ? 1450 : 3300;
-    const tall = portrait ? 2300 : 2050;
+    const wide = portrait ? 1450 : 3750;
+    const tall = portrait ? 2300 : 2250;
     const D = Math.max(tall / 2 / Math.tan(vfov / 2), wide / 2 / Math.tan(hfov / 2));
+    state.introD = D;
+    outTarget.x += state.look.x;
+    outTarget.z += state.look.z;
     const el = (portrait ? 58 : 52) * (Math.PI / 180);
     outPos.set(outTarget.x + D * 0.06, outTarget.y + D * Math.sin(el), outTarget.z + D * Math.cos(el));
   }
@@ -137,7 +141,6 @@ async function boot() {
     // an unfolded flap sticks out on one side: slide the view towards it instead of zooming out
     const flap = state.flapOpen && !single() && openness > 0.5 ? 250 : 0;
     if (flap) fx += Math.sign(state.flapSide) * (flap / 2) * S;
-    outTarget.copy(outCenter).add(tmpV.set(fx, 0, 0).applyAxisAngle(AXIS_X, READ_TILT));
     const ang = READ_TILT + 0.27;
     dirV.set(0, Math.cos(ang), Math.sin(ang));
     const vfov = (camera.fov * Math.PI) / 180;
@@ -145,10 +148,39 @@ async function boot() {
     const wide = (single() ? DIM.CW + 70 : openness > 0.02 ? DIM.W + DIM.TAB * 2 + 110 + flap : DIM.CW + DIM.TAB * 2 + 160) * S;
     const tall = (DIM.CH + (single() ? 200 : 150)) * S;
     const D = Math.max(tall / 2 / Math.tan(vfov / 2), wide / 2 / Math.tan(hfov / 2));
-    outPos.copy(outTarget).addScaledVector(dirV, D);
+    // zoom to read: move closer and let the view slide around the page without leaving it
+    const z = state.zoom;
+    state.viewH = (2 * (D / z) * Math.tan(vfov / 2)) / S;
+    const viewW = state.viewH * stage.size.aspect;
+    const pageW = single() || openness < 0.5 ? DIM.CW : DIM.W;
+    state.maxPan.x = Math.max(0, (pageW + 40 - viewW) / 2);
+    state.maxPan.y = Math.max(0, (DIM.CH + 60 - state.viewH) / 2);
+    clampPan();
+    outTarget.copy(outCenter).add(tmpV.set(fx + state.pan.x * S, 0, state.pan.y * S).applyAxisAngle(AXIS_X, READ_TILT));
+    outPos.copy(outTarget).addScaledVector(dirV, D / z);
   }
 
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+  function clampPan() {
+    const m = state.maxPan;
+    state.pan.x = Math.max(-m.x, Math.min(m.x, state.pan.x));
+    state.pan.y = Math.max(-m.y, Math.min(m.y, state.pan.y));
+  }
+  const zoomed = () => state.zoomTarget > 1;
+  function setZoom(on) {
+    if (on && state.mode !== 'reading') return;
+    if (on === zoomed()) return;
+    // phones: zoom until the text column fills the screen width (lines stay whole, scroll down to read);
+    // wider screens: a generous 1.9x on the spread
+    const unzoomedW = state.viewH * state.zoom * stage.size.aspect;
+    state.zoomTarget = on ? (single() ? Math.min(2.4, Math.max(1.2, unzoomedW / 540)) : 1.9) : 1;
+    state.pan.x = on && !single() ? -1e4 : 0;
+    state.pan.y = on ? -1e4 : 0; // start reading at the top of the (left) page
+    book.locked = on || state.mode !== 'reading'; // while zoomed, drags move the view instead of turning pages
+    hud.setZoom(on);
+    audio.play(on ? 'whoosh' : 'slide');
+  }
 
   function pickUp() {
     if (state.mode === 'reading') return;
@@ -163,6 +195,8 @@ async function boot() {
   }
   function putDown() {
     if (state.mode === 'intro') return;
+    setZoom(false);
+    state.look.x = state.look.z = 0;
     if (book.current !== 0) book.go(0);
     state.mode = 'intro';
     state.pickTarget = 0;
@@ -190,15 +224,19 @@ async function boot() {
       if (dir > 0) pickUp();
       return;
     }
-    if (single() && book.current > 0 && book.current < book.N) {
+    if (single() && book.current > 0) {
       // phones show one page at a time: left page, right page, then turn
       if (dir > 0 && state.focus < 0) {
         state.focus = 1;
+        state.pan.x = 0;
+        state.pan.y = -1e4;
         audio.play('slide');
         return;
       }
       if (dir < 0 && state.focus > 0) {
         state.focus = -1;
+        state.pan.x = 0;
+        state.pan.y = -1e4;
         audio.play('slide');
         return;
       }
@@ -208,11 +246,39 @@ async function boot() {
     } else if (book.current > 0) book.prev();
     else putDown();
   }
+  // zoomed in, at the end of what is visible: the right-hand page comes next, then the page turns
+  function readOn(dir) {
+    const m = state.maxPan;
+    if (state.mode === 'reading' && !single() && book.isOpen() > 0.5 && m.x > 0) {
+      const onRight = state.pan.x > 0;
+      if (dir > 0 && !onRight) {
+        state.pan.x = m.x;
+        state.pan.y = -m.y;
+        audio.play('slide');
+        return;
+      }
+      if (dir < 0 && onRight) {
+        state.pan.x = -m.x;
+        state.pan.y = m.y;
+        audio.play('slide');
+        return;
+      }
+    }
+    step(dir);
+    // going forwards arrive at the top of the next page, going back at the bottom of the previous one
+    state.pan.x = single() ? 0 : dir > 0 ? -1e4 : 1e4;
+    state.pan.y = dir > 0 ? -1e4 : 1e4;
+  }
+  const advance = (dir) => (zoomed() ? readOn(dir) : step(dir));
+
   let lastSpread = 0;
   book.on((type, d) => {
     if (type === 'spread') {
-      state.focus = d === 0 ? 1 : d > lastSpread ? -1 : 1;
-      if (d === book.N) state.focus = -1;
+      // one page at a time: arriving forwards (or jumping via a tab) shows the left page first,
+      // stepping back shows the right one
+      state.focus = d === 0 ? 1 : d === lastSpread - 1 ? 1 : -1;
+      state.pan.x = 0;
+      state.pan.y = -1e4;
       lastSpread = d;
       if (d === book.N) eggs.find('end');
     }
@@ -224,14 +290,16 @@ async function boot() {
   });
 
   hud.onNav((what) => {
-    if (what === 'next') step(1);
-    else if (what === 'prev') step(-1);
+    if (what === 'next') advance(1);
+    else if (what === 'prev') advance(-1);
     else if (what === 'down') putDown();
+    else if (what === 'zoom') setZoom(!zoomed());
     else if (what === 'up') pickUp();
     else if (what === 'light') desk?.setLight(!desk.lightOn);
     else if (what === 'eggs') {
       pickUp();
       book.go(book.N);
+      state.focus = 1; // the checklist is on the right-hand page
     } else if (what === 'home') {
       if (state.mode === 'reading' && book.current > 0) book.go(0);
       else putDown();
@@ -242,14 +310,47 @@ async function boot() {
     terminal.isOpen() || document.querySelector('.modal.is-open') || document.getElementById('plain').classList.contains('is-open');
   let wheelAcc = 0;
   let wheelLock = 0;
+  let lastWheel = 0;
+  let wheelAtEnd = false;
+  let wheelSpent = false;
   addEventListener(
     'wheel',
     (e) => {
       if (blocked()) return;
       e.preventDefault();
       const now = performance.now();
+      // some browsers report lines or pages instead of pixels
+      const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? stage.size.h : 1;
+      const dx = e.deltaX * unit;
+      const dy = e.deltaY * unit;
+      if (zoomed() && state.mode === 'reading') {
+        // zoomed in, the wheel scrolls the page. At the end of a page, stop, then scroll again to move on:
+        // only a gesture that starts at the end may carry on, so one long fling never skips a page.
+        if (now - lastWheel > 220) {
+          const m = state.maxPan.y;
+          wheelAtEnd = dy > 0 ? state.pan.y >= m - 1 : dy < 0 ? state.pan.y <= 1 - m : false;
+          wheelAcc = 0;
+          wheelSpent = false;
+        }
+        lastWheel = now;
+        if (wheelSpent) return; // the rest of the gesture that moved on must not scroll the new page
+        const u = state.viewH / stage.size.h;
+        state.pan.x += dx * u;
+        state.pan.y += dy * u;
+        clampPan();
+        if (wheelAtEnd && dy) {
+          wheelAcc += dy;
+          if (Math.abs(wheelAcc) > 150) {
+            wheelAtEnd = false;
+            wheelSpent = true;
+            wheelAcc = 0;
+            readOn(Math.sign(dy));
+          }
+        }
+        return;
+      }
       if (now < wheelLock) return;
-      wheelAcc += Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      wheelAcc += Math.abs(dy) >= Math.abs(dx) ? dy : dx;
       if (Math.abs(wheelAcc) > 40) {
         step(Math.sign(wheelAcc));
         wheelAcc = 0;
@@ -281,18 +382,46 @@ async function boot() {
     }
     if (k === 'ArrowRight' || k === 'PageDown' || (k === ' ' && !e.target.closest?.('button, a'))) {
       e.preventDefault();
-      step(1);
+      advance(1);
     } else if (k === 'ArrowLeft' || k === 'PageUp') {
       e.preventDefault();
-      step(-1);
+      advance(-1);
     } else if (k === 'Home') {
       pickUp();
       book.go(0);
     } else if (k === 'End') {
       pickUp();
       book.go(book.N);
-    } else if (k === 'Escape') putDown();
+    } else if ((k === 'ArrowDown' || k === 'ArrowUp') && zoomed()) {
+      e.preventDefault();
+      state.pan.y += (k === 'ArrowDown' ? 1 : -1) * 140;
+      clampPan();
+    } else if (k === 'z' || k === 'Z') setZoom(!zoomed());
+    else if (k === 'Escape') {
+      if (zoomed()) setZoom(false);
+      else putDown();
+    }
   });
+
+  // while zoomed, dragging anywhere (except on things you can use) slides the view around the page
+  let panDrag = null;
+  addEventListener('pointerdown', (e) => {
+    if (!zoomed() || e.button !== 0 || blocked()) return;
+    if (e.target.closest?.('#hud, a, button, input, label, select, textarea, [data-ui], .flap, .tab')) return;
+    panDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
+  addEventListener('pointermove', (e) => {
+    if (!panDrag || e.pointerId !== panDrag.id) return;
+    const u = state.viewH / stage.size.h;
+    state.pan.x -= (e.clientX - panDrag.x) * u;
+    state.pan.y -= (e.clientY - panDrag.y) * u;
+    clampPan();
+    panDrag.x = e.clientX;
+    panDrag.y = e.clientY;
+  });
+  const endPan = (e) => panDrag && e.pointerId === panDrag.id && (panDrag = null);
+  addEventListener('pointerup', endPan);
+  addEventListener('pointercancel', endPan);
 
   function barrelRoll() {
     eggs.find('konami');
@@ -312,7 +441,11 @@ async function boot() {
       canvas.style.cursor = h ? 'pointer' : '';
     });
     canvas.addEventListener('pointerleave', () => labels.hover(null));
-    canvas.addEventListener('pointerdown', (e) => (downAt = { x: e.clientX, y: e.clientY }));
+    canvas.addEventListener('pointerdown', (e) => {
+      downAt = { x: e.clientX, y: e.clientY };
+      // on the desk (not reading), dragging looks around: phones only see part of it at once
+      if (state.mode === 'intro' && e.button === 0) look = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: state.look.x, lz: state.look.z };
+    });
     canvas.addEventListener('pointerup', (e) => {
       if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 8) return;
       downAt = null;
@@ -320,6 +453,20 @@ async function boot() {
       desk.click(e.clientX, e.clientY);
     });
   }
+  let look = null;
+  addEventListener('pointermove', (e) => {
+    if (look && e.pointerId === look.id && state.mode === 'intro') {
+      const wpp = (2 * state.introD * Math.tan((camera.fov * Math.PI) / 360)) / stage.size.h;
+      const portrait = stage.size.aspect < 1;
+      const LX = portrait ? 1500 : 700;
+      const LZ = portrait ? 1000 : 450;
+      state.look.x = Math.max(-LX, Math.min(LX, look.lx - (e.clientX - look.x) * wpp));
+      state.look.z = Math.max(-LZ, Math.min(LZ, look.lz - (e.clientY - look.y) * wpp * 1.25));
+    }
+  });
+  const endLook = (e) => look && e.pointerId === look.id && (look = null);
+  addEventListener('pointerup', endLook);
+  addEventListener('pointercancel', endLook);
   addEventListener('pointermove', (e) => {
     state.ptr.x = e.clientX;
     state.ptr.y = e.clientY;
@@ -354,7 +501,8 @@ async function boot() {
   addEventListener('resize', () => stage.resize());
 
   /* ---------- frame loop ---------- */
-  const clock = new THREE.Clock();
+  const clock = new THREE.Timer();
+  clock.connect(document); // no giant time step after the tab was hidden
   const camPos = new THREE.Vector3();
   const camLook = new THREE.Vector3();
   const smoothPos = new THREE.Vector3();
@@ -369,10 +517,15 @@ async function boot() {
 
   function frame() {
     requestAnimationFrame(frame);
+    clock.update();
     const dt = Math.min(0.05, clock.getDelta());
-    const t = clock.elapsedTime;
+    const t = clock.getElapsed();
     const now = performance.now();
 
+    if (state.zoom !== state.zoomTarget) {
+      state.zoom += (state.zoomTarget - state.zoom) * Math.min(1, dt * (reducedMotion ? 30 : 5));
+      if (Math.abs(state.zoomTarget - state.zoom) < 0.002) state.zoom = state.zoomTarget;
+    }
     if (state.pick !== state.pickTarget) {
       const speed = reducedMotion ? 6 : 1.15;
       const d = Math.sign(state.pickTarget - state.pick) * dt * speed;
@@ -431,11 +584,29 @@ async function boot() {
 
   hud.setMode('intro');
   hud.setSpread(0, book.N);
+  // compile every shader before the first frame, in parallel where the browser allows it,
+  // so the desk doesn't stall on its first render
+  if (stage.gl) {
+    setProgress(0.92);
+    try {
+      await Promise.race([stage.gl.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 5000))]);
+    } catch {
+      /* the first frame will compile them instead */
+    }
+  }
   setProgress(1);
   requestAnimationFrame(() => {
     frame();
     setTimeout(() => loader.classList.add('is-done'), 300);
     if (!desk) setTimeout(pickUp, 600);
+    // touch screens see a slice of the desk: say once that it can be dragged
+    else if (matchMedia('(pointer: coarse)').matches && !sessionStorage.getItem('nb-look-tip')) {
+      setTimeout(() => {
+        if (state.mode !== 'intro') return;
+        sessionStorage.setItem('nb-look-tip', '1');
+        hud.toast('Psst. Drag the desk', 'There is more desk than screen. Things are hiding.', { icon: '👆', ms: 5200 });
+      }, 2600);
+    }
   });
 
   // handy in the console

@@ -225,7 +225,7 @@
   color: transparent;
   filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.45));
 }
-.cv__sub { font: italic 400 25px/1.1 var(--serif); margin: 18px 0 0; color: #e7dcc0; opacity: 0.92; }
+.cv__sub { font: italic 400 27px/1.1 var(--serif); margin: 18px 0 0; color: #f3ead2; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5), 0 0 14px rgba(8, 12, 60, 0.75); }
 .cv__label {
   margin-top: auto;
   width: 372px;
@@ -1329,10 +1329,10 @@ kbd { font: 700 11px var(--mono); border: 1.5px solid var(--ink); border-bottom-
 /* ================= lights off: the cursor is a torch ================= */
 .lights-off .face--front .page__in::after,
 .lights-off .face--static .page__in::after {
-  background: radial-gradient(circle 280px at var(--fx-r, -999px) var(--fy, -999px), rgba(255, 238, 200, 0.04), rgba(4, 3, 2, 0.6) 55%, rgba(4, 3, 2, 0.93) 100%) !important;
+  background: radial-gradient(circle 320px at var(--fx-r, -999px) var(--fy, -999px), rgba(255, 236, 190, 0.06), rgba(255, 236, 190, 0) 30%, rgba(4, 3, 2, 0.5) 62%, rgba(4, 3, 2, 0.92) 100%) !important;
 }
 .lights-off .face--back .page__in::after {
-  background: radial-gradient(circle 280px at var(--fx-l, -999px) var(--fy, -999px), rgba(255, 238, 200, 0.04), rgba(4, 3, 2, 0.6) 55%, rgba(4, 3, 2, 0.93) 100%) !important;
+  background: radial-gradient(circle 320px at var(--fx-l, -999px) var(--fy, -999px), rgba(255, 236, 190, 0.06), rgba(255, 236, 190, 0) 30%, rgba(4, 3, 2, 0.5) 62%, rgba(4, 3, 2, 0.92) 100%) !important;
 }
 .lights-off .pops,
 .lights-off .tab,

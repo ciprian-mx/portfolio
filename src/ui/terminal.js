@@ -47,7 +47,7 @@ export function createTerminal({ audio, eggs, actions = {} }) {
 <b>whoami</b>        who is this
 <b>ls</b>            look around          <b>cat</b> &lt;file&gt;    read a file
 <b>projects</b>      what I've built      <b>research</b>      what I'm working on
-<b>resume</b>        open my resume (PDF)  <b>contact</b>       how to reach me
+<b>resume</b>        open my resume (PDF) <b>contact</b>       how to reach me
 <b>github</b> / <b>linkedin</b>                open in a new tab
 <b>train</b>         train a model (fast) <b>gus</b>           summon the CCO
 <b>neofetch</b>      system info          <b>clear</b>         clear the screen

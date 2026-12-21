@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "shots": "node tools/capture-sites.mjs && python tools/optimize-shots.py"
+    "shots": "node tools/capture-sites.mjs && python tools/optimize-shots.py",
+    "og": "node tools/og-image.mjs"
   },
   "repository": {
     "type": "git",

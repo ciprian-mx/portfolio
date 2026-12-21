@@ -11,7 +11,7 @@ export function createStage({ canvas, cssRoot }) {
     gl.toneMapping = THREE.ACESFilmicToneMapping;
     gl.toneMappingExposure = 1.05;
     gl.shadowMap.enabled = true;
-    gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    gl.shadowMap.type = THREE.PCFShadowMap; // PCFSoft is gone in r18x; setting it makes three swap it (and recompile every shader) on the first frame
   } catch (e) {
     console.warn('WebGL unavailable, showing the notebook without the desk.', e);
     gl = null;

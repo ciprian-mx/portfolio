@@ -126,7 +126,7 @@ html.no-webgl {
   background: radial-gradient(80% 70% at 50% 40%, #2a1d12, #0b0907 70%);
   transition: opacity 0.8s ease, visibility 0.8s;
 }
-#loader.is-done { opacity: 0; visibility: hidden; }
+#loader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
 .loader__card { text-align: center; color: #efe3cf; }
 .loader__card svg { width: 96px; height: 96px; }
 .loader__mug, .loader__handle { fill: none; stroke: #efe3cf; stroke-width: 4; stroke-linejoin: round; }

@@ -149,7 +149,7 @@ export function createDesk({ stage, ctx }) {
   p1.children.forEach((c) => (c.rotation.y += Math.PI / 6));
   const loosePencil = new THREE.Group();
   loosePencil.add(p1);
-  interactive(place(loosePencil, 620, 640, -0.5, MAT_Y + 15), { id: 'pencil', name: 'Pencil', hint: 'click to roll it' });
+  interactive(place(loosePencil, 560, 600, -0.5, MAT_Y + 15), { id: 'pencil', name: 'Pencil', hint: 'click to roll it' });
   const pen1 = P.pen(620, 0xe2463b);
   pen1.rotation.set(0, 0, Math.PI / 2);
   const loosePen = new THREE.Group();
@@ -160,11 +160,12 @@ export function createDesk({ stage, ctx }) {
   interactive(place(P.ruler(), -40, 760, 0.06, MAT_Y), { id: 'ruler', name: 'Ruler, 30 cm', hint: 'click to measure something' });
 
   // mouse + pad
-  place(P.mousepad(), 1720, 520, -0.12, 0);
-  const mouse = interactive(place(P.mouse(), 1740, 560, -0.25, 8), { id: 'mouse', name: 'Mouse (not a hamster)', hint: 'click it' });
+  const pad = place(P.mousepad(), 1540, 430, -0.12, 0);
+  pad.scale.set(0.62, 1, 0.62);
+  const mouse = interactive(place(P.mouse(), 1560, 450, -0.25, 8), { id: 'mouse', name: 'Mouse (not a hamster)', hint: 'click it' });
 
   // phone
-  const phone = interactive(place(P.phone(), 1080, 980, 0.32, MAT_Y), { id: 'phone', name: 'Phone', hint: 'click to check notifications' });
+  const phone = interactive(place(P.phone(), 1110, 610, 0.26, MAT_Y), { id: 'phone', name: 'Phone', hint: 'click to check notifications' });
 
   // tomato & Gus
   const tomato = interactive(place(P.tomato(), -760, 720, 0, MAT_Y), { id: 'tomato', name: 'Cherry tomato', hint: 'Gus’s favourite. Click to call him' });
@@ -175,15 +176,15 @@ export function createDesk({ stage, ctx }) {
 
   // small things
   const ringObj = interactive(place(P.ring(), 560, 160, 0.4, MAT_Y), { id: 'ring', name: 'A plain gold ring', hint: 'you could put it on…' });
-  const cube = interactive(place(P.rubik(), -2350, 900, 0.5, 0), { id: 'cube', name: 'Rubik’s cube', hint: 'click to twist' });
-  const ball = interactive(place(P.football(), 2420, 160, 0.3, 0), { id: 'ball', name: 'Football stress ball', hint: 'click to take a penalty' });
-  const paper = interactive(place(P.paperBall(), 1420, 1180, 0, 0), { id: 'paper', name: 'model_final_v2_FINAL.py', hint: 'a rejected draft' });
-  const plantObj = interactive(place(P.plant(), 2450, -1250, 0, 0), { id: 'plant', name: 'Succulent', hint: 'the only thing here that never overfits' });
+  const cube = interactive(place(P.rubik(), -1180, 690, 0.5, MAT_Y), { id: 'cube', name: 'Rubik’s cube', hint: 'click to twist' });
+  const ball = interactive(place(P.football(), 1610, -380, 0.3, 0), { id: 'ball', name: 'Football stress ball', hint: 'click to take a penalty' });
+  const paper = interactive(place(P.paperBall(), 1440, -20, 0, 0), { id: 'paper', name: 'model_final_v2_FINAL.py', hint: 'a rejected draft' });
+  const plantObj = interactive(place(P.plant(), 1280, -1330, 0, 0), { id: 'plant', name: 'Succulent', hint: 'the only thing here that never overfits' });
 
   // sticky notes and stickers
   interactive(place(P.stickyNote(['TODO:', '1. fix bug', '2. make 2 new bugs', '3. coffee'], '#ffe066', 0.12), -900, -640, 0, MAT_Y + 0.5), { id: 'todo', name: 'Sticky note', hint: 'my very honest TODO list' });
-  interactive(place(P.stickyNote(['↑↑↓↓←→←→', 'B A', '(trust me)'], '#ff9cc2', -0.2), 2150, 900, 0, 0.5), { id: 'konami-note', name: 'Pink sticky note', hint: 'a cheat code? on a desk?' });
-  interactive(place(P.stickyNote(['loss ↓', 'me ↑', 'sleep →∅'], '#8fd3ff', 0.35), -2300, -500, 0, 0.5), { id: 'note2', name: 'Blue sticky note', hint: 'state of the union' });
+  interactive(place(P.stickyNote(['↑↑↓↓←→←→', 'B A', '(trust me)'], '#ff9cc2', -0.2), 1520, 830, 0, 0.5), { id: 'konami-note', name: 'Pink sticky note', hint: 'a cheat code? on a desk?' });
+  interactive(place(P.stickyNote(['loss ↓', 'me ↑', 'sleep →∅'], '#8fd3ff', 0.35), -1180, -650, 0, MAT_Y + 0.7), { id: 'note2', name: 'Blue sticky note', hint: 'state of the union' });
   const helloSticker = P.sticker((c, w, h) => {
     c.clearRect(0, 0, w, h);
     c.fillStyle = '#fff';
