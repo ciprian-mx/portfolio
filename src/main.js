@@ -38,7 +38,8 @@ import { createTerminal } from './ui/terminal.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const loader = document.getElementById('loader');
-const setProgress = (p) => loader.style.setProperty('--p', Math.round(p * 100) + '%');
+// the ASCII boot screen (src/loader/ascii-loader.js) prints each step in its log
+const setProgress = (p, label) => window.__loader?.step(p, label);
 
 const BOOK_SCALE = 1.3; // a big lab notebook, roughly 20 × 28 cm on a desk where 40 units = 1 cm
 
@@ -48,10 +49,10 @@ async function fontsReady() {
 }
 
 async function boot() {
-  setProgress(0.15);
+  setProgress(0.15, 'load fonts (5 families, 0 regrets)');
   await fontsReady();
   cssTextures();
-  setProgress(0.35);
+  setProgress(0.3, 'spin up WebGL + CSS3D');
 
   const stage = createStage({ canvas: document.getElementById('desk'), cssRoot: document.getElementById('css3d') });
   const { scene, camera } = stage;
@@ -64,6 +65,7 @@ async function boot() {
 
   /* ---------- the notebook ---------- */
   const bookCtx = { audio, eggs, hud };
+  setProgress(0.45, 'bind notebook: pages, flaps, pop-ups');
   const { leaves, backInside } = buildBook(bookCtx);
   const book = new Notebook({
     leaves,
@@ -85,7 +87,7 @@ async function boot() {
   scene.add(rig);
   book.setProjector((x, y) => stage.projectToElement(book.object, DIM.W, DIM.H, x, y));
 
-  setProgress(0.6);
+  setProgress(0.6, 'arrange desk: mug, duck, 1 hamster');
   const desk = createDesk({
     stage,
     ctx: {
@@ -102,7 +104,7 @@ async function boot() {
   });
   termActions.gus = () => desk?.callGus();
   termActions.lights = () => desk?.setLight(!desk.lightOn);
-  setProgress(0.85);
+  setProgress(0.85, 'calibrate camera + controls');
 
   /* ---------- poses ---------- */
   const REST = desk ? desk.restPosition.clone() : new THREE.Vector3(0, 0, 0);
@@ -587,17 +589,20 @@ async function boot() {
   // compile every shader before the first frame, in parallel where the browser allows it,
   // so the desk doesn't stall on its first render
   if (stage.gl) {
-    setProgress(0.92);
+    setProgress(0.92, 'compile shaders');
     try {
       await Promise.race([stage.gl.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 5000))]);
     } catch {
       /* the first frame will compile them instead */
     }
   }
-  setProgress(1);
+  setProgress(0.97, 'render the first frame');
   requestAnimationFrame(() => {
     frame();
-    setTimeout(() => loader.classList.add('is-done'), 300);
+    window.__loader?.done();
+    // a beat for "all systems nominal" while the knot dissolves, then fade
+    setTimeout(() => loader.classList.add('is-done'), 600);
+    setTimeout(() => window.__loader?.stop(), 1600);
     if (!desk) setTimeout(pickUp, 600);
     // touch screens see a slice of the desk: say once that it can be dragged
     else if (matchMedia('(pointer: coarse)').matches && !sessionStorage.getItem('nb-look-tip')) {
@@ -615,8 +620,8 @@ async function boot() {
 
 boot().catch((e) => {
   console.error(e);
-  loader.querySelector('.loader__title').textContent = 'The coffee machine broke.';
-  loader.querySelector('.loader__sub').textContent = 'Something failed to load. Here is the plain version.';
+  window.__loader?.fail('coffee machine broke. plain version');
   document.getElementById('plain').classList.add('is-open');
   setTimeout(() => loader.classList.add('is-done'), 1600);
+  setTimeout(() => window.__loader?.stop(), 2600);
 });

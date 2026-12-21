@@ -116,34 +116,7 @@ html.no-webgl {
 .plain h1 { font-family: var(--display); font-weight: 400; font-size: 48px; margin: 0 0 12px; }
 .plain h2 { font-family: var(--mono); font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; margin: 32px 0 8px; }
 
-/* ---------- loader ---------- */
-#loader {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(80% 70% at 50% 40%, #2a1d12, #0b0907 70%);
-  transition: opacity 0.8s ease, visibility 0.8s;
-}
-#loader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
-.loader__card { text-align: center; color: #efe3cf; }
-.loader__card svg { width: 96px; height: 96px; }
-.loader__mug, .loader__handle { fill: none; stroke: #efe3cf; stroke-width: 4; stroke-linejoin: round; }
-.loader__steam {
-  fill: none;
-  stroke: #efe3cf;
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  stroke-dasharray: 24 60;
-  animation: steam 1.6s linear infinite;
-  opacity: 0.8;
-}
-@keyframes steam { to { stroke-dashoffset: -84; } }
-.loader__title { font-family: var(--hand); font-size: 34px; margin: 8px 0 0; }
-.loader__sub { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.6; margin: 4px 0 18px; }
-.loader__bar { width: 180px; height: 3px; margin: 0 auto; background: rgba(255, 255, 255, 0.12); border-radius: 3px; overflow: hidden; }
-.loader__bar i { display: block; height: 100%; width: var(--p, 10%); background: #f2b86f; transition: width 0.3s; }
+/* ---------- loader: styled inline in index.html (it must work before this file loads) ---------- */
 
 /* ---------- speech bubbles that follow 3D things ---------- */
 .say {

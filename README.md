@@ -39,6 +39,7 @@ Node 20.19+ or 22.12+ (Vite 8).
 | `src/scene/` | The desk: props, lighting, procedural textures |
 | `src/ui/` | HUD, sounds (synthesised, no files), terminal on the laptop, easter eggs |
 | `src/styles/` | Page, HUD and book styles |
+| `src/loader/ascii-loader.js` | The ASCII boot screen. Vite inlines it into `index.html`, so it starts before the main bundle arrives; it draws in a Web Worker where the browser allows it |
 | `public/` | Resume PDF, photos, website screenshots, social preview |
 | `tools/` | Scripts that capture the agency websites and render the social preview |
 
@@ -53,6 +54,7 @@ Node 20.19+ or 22.12+ (Vite 8).
 
 `.github/workflows/deploy.yml` builds and publishes to GitHub Pages on every push to `main`.
 One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+If the live site shows an unstyled page with a giant black shape, the source is still **Deploy from a branch**: Pages is serving the raw source files instead of the build.
 
 The build uses relative paths (`base: './'`), so it also works from a custom domain or any sub-folder.
 If the address changes, update the `og:url`, `og:image`, `twitter:image` and `canonical` URLs in `index.html`.
