@@ -1,6 +1,6 @@
 import { ME, SECTIONS, SITES } from '../data.js';
 import { EGGS } from '../ui/eggs.js';
-import { barleycornURL, contourMap, crest, facade, MARK, ridgePlot, rosetteVar, signature, wavesURL, hypeCycle } from './art.js';
+import { barleycornURL, canvasURL, contourMap, crest, facade, MARK, ridgePlot, rosetteVar, signature, wavesURL, hypeCycle } from './art.js';
 import * as W from './widgets.js';
 
 /*
@@ -649,7 +649,7 @@ export function buildBook(ctx) {
         cover: `<b>Route map</b><span>Folded like a satellite’s solar panel</span>${opens('Pull')}`,
         draw: () => {
           const c = contourMap(500, 388);
-          return { url: `url(${c.toDataURL('image/png')})`, w: 500, h: 388 };
+          return { url: canvasURL(c), w: 500, h: 388 };
         },
       },
     ],

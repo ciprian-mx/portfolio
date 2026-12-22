@@ -16,6 +16,7 @@ import './styles/hud.css';
 
 import * as THREE from 'three';
 import { createStage } from './core/stage.js';
+import { createQuality } from './core/quality.js';
 import { Notebook, DIM } from './book/notebook.js';
 import { buildBook } from './book/pages.js';
 import { createDesk } from './scene/desk.js';
@@ -30,6 +31,11 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const loader = document.getElementById('loader');
 // the ASCII boot screen (src/loader/ascii-loader.js) prints each step in its log
 const setProgress = (p, label) => window.__loader?.step(p, label);
+// hidden for good, not just transparent: its flicker would otherwise keep the browser drawing forever
+const closeLoader = () => {
+  window.__loader?.stop();
+  loader.hidden = true;
+};
 
 const BOOK_SCALE = 1.3; // a big lab notebook, roughly 20 × 28 cm on a desk where 40 units = 1 cm
 
@@ -39,6 +45,7 @@ async function fontsReady() {
 }
 
 async function boot() {
+  const quality = createQuality({ reducedMotion });
   setProgress(0.15, 'load fonts (3 families, 0 regrets)');
   await fontsReady();
   cssTextures();
@@ -60,11 +67,15 @@ async function boot() {
   const book = new Notebook({
     leaves,
     backInside,
-    reducedMotion,
     sfx: (name, arg) => audio.play(name, arg),
     onSpread: (s) => hud.setSpread(s, book.N),
   });
   bookCtx.book = book;
+  quality.onChange = () => {
+    book.quick = quality.quick;
+    book.breathing = quality.paper;
+  };
+  quality.onChange();
   bookCtx.onBook(book);
   eggs.attachBook(book);
 
@@ -103,7 +114,10 @@ async function boot() {
   REST.y += DIM.BOARD * BOOK_SCALE; // the back board sits on the mat, not in it
   const REST_YAW = -0.1;
   const READ_TILT = 0.3;
-  const state = { mode: 'intro', pick: 0, pickTarget: 0, focus: 1, roll: 0, reach: { l: 0, r: 0 }, look: { x: 0, z: 0 }, introD: 4000, zoom: 1, zoomTarget: 1, pan: { x: 0, y: 0 }, maxPan: { x: 0, y: 0 }, viewH: 1, ptr: { x: innerWidth / 2, y: innerHeight / 2, sx: 0, sy: 0 } };
+  const state = { mode: 'intro', pick: 0, pickTarget: 0, focus: 1, roll: 0, reach: { l: 0, r: 0 }, look: { x: 0, z: 0 }, introD: 4000, zoom: 1, zoomTarget: 1, pan: { x: 0, y: 0 }, maxPan: { x: 0, y: 0 }, viewH: 1, ptr: { x: innerWidth / 2, y: innerHeight / 2 } };
+
+  let redrawAll = true;
+  const redraw = () => (redrawAll = true); // draw everything again on the next frame, whether it moved or not
 
   const AXIS_X = new THREE.Vector3(1, 0, 0);
   // one page at a time on phones and narrow windows, where a whole spread would shrink the text below ~10px
@@ -482,15 +496,17 @@ async function boot() {
     }
   });
   const cssLayer = document.getElementById('css3d');
+  const inks = [...book.root.querySelectorAll('.uv')].map((el) => ({ el, x0: el.closest('.face--back') ? DIM.CW - DIM.PW : DIM.CW }));
   function torchOnBook(x, y) {
+    if (!desk || desk.lightOn) return; // nothing to aim while the lamp is on
     cssLayer.style.setProperty('--torch-x', x.toFixed(0) + 'px');
     cssLayer.style.setProperty('--torch-y', y.toFixed(0) + 'px');
     const p = book.project?.(x, y);
     if (!p) return;
-    const r = book.root.style;
-    r.setProperty('--fx-r', (p.x - DIM.CW).toFixed(0) + 'px');
-    r.setProperty('--fx-l', (p.x - (DIM.CW - DIM.PW)).toFixed(0) + 'px');
-    r.setProperty('--fy', (p.y - DIM.TOP).toFixed(0) + 'px');
+    for (const { el, x0 } of inks) {
+      el.style.setProperty('--fx', (p.x - x0).toFixed(0) + 'px');
+      el.style.setProperty('--fy', (p.y - DIM.TOP).toFixed(0) + 'px');
+    }
   }
 
   // the ring: the notebook disappears for a moment (shadow included)
@@ -500,9 +516,11 @@ async function boot() {
     vanishing = true;
     document.documentElement.classList.add('ring-on');
     book.proxies.visible = false;
+    redraw();
     setTimeout(() => {
       document.documentElement.classList.remove('ring-on');
       book.proxies.visible = true;
+      redraw();
       vanishing = false;
     }, 3400);
   }
@@ -510,9 +528,65 @@ async function boot() {
   const fit = () => {
     stage.resize();
     book.root.classList.toggle('is-single', single());
+    redraw();
   };
   addEventListener('resize', fit);
   fit();
+
+  /* ---------- drawing ---------- */
+  // Nothing is drawn unless it changed. The notebook follows the camera; the desk is the expensive one, so it is
+  // also drawn softer while it moves, and only as often as this computer can take (quality.js).
+  const drawn = { k: 0, openness: 0, roll: 0 }; // where the notebook is on screen
+  let deskDue = true; // the desk on screen is out of date
+  let shadowsDue = true;
+  let movedAt = 0;
+  let deskAt = 0;
+  let timeAgainAt = Infinity;
+  const timeDesk = () => quality.measure(stage.timeDesk, stage.sharpest, stage.software);
+
+  /* pose: where the notebook should be. turning: a page is moving. change: what the desk reports (desk.update) */
+  function draw(now, pose, turning, change) {
+    const carried = pose.k !== drawn.k || pose.openness !== drawn.openness || pose.roll !== drawn.roll;
+    const moved = carried || stage.viewMoved();
+    if (moved || redrawAll) {
+      Object.assign(drawn, pose);
+      stage.drawBook();
+      labels.follow();
+      deskDue = true;
+    }
+    labels.update(now);
+    if (change) deskDue = true;
+    if (carried || redrawAll || change > 1 || (turning && quality.turns !== 'skip')) shadowsDue = true;
+    if (moved || turning || change > 1) movedAt = now;
+    const calm = now - movedAt > 150;
+    if (calm && now > timeAgainAt) {
+      timeAgainAt = Infinity;
+      timeDesk();
+      deskDue = true;
+    }
+    if (desk && isDue(now, moved, change, calm)) {
+      stage.setRatio(calm ? quality.resting : quality.moving);
+      if (shadowsDue) desk.refreshShadows();
+      stage.drawDesk();
+      deskDue = shadowsDue = false;
+      deskAt = now;
+    }
+    redrawAll = false;
+    return moved || turning;
+  }
+
+  function isDue(now, moved, change, calm) {
+    if (redrawAll) return true;
+    if (calm) return deskDue || shadowsDue || !stage.isAt(quality.resting);
+    // too slow for moving pictures: wait for calm, except that something you clicked still answers, a few frames a second
+    if (quality.still) return !moved && change > 1 && now - deskAt > 400;
+    if (zoomed() && state.zoom === state.zoomTarget && now - deskAt < quality.covered) return false;
+    return deskDue || (shadowsDue && quality.turns === 'live');
+  }
+
+  // a browser may drop what a canvas shows while its tab is hidden
+  document.addEventListener('visibilitychange', redraw);
+  canvas?.addEventListener('webglcontextrestored', redraw);
 
   /* ---------- frame loop ---------- */
   const clock = new THREE.Timer();
@@ -527,10 +601,19 @@ async function boot() {
   const rLook = new THREE.Vector3();
   const rCenter = new THREE.Vector3();
   const hintLocal = new THREE.Vector3();
-  const foil = { x: '', y: '' };
+  const ptr = new THREE.Vector2(); // the pointer, eased
+  const ptrTo = new THREE.Vector2();
+  const foil = { x: '', y: '', els: [...book.root.querySelectorAll('.holo, .holo i, .cv__ros, .cv__title, .cv__sub, .cv__name')] };
   let first = true;
 
-  function frame() {
+  // Ease towards a target and arrive. Easing alone creeps on for seconds, and the desk stays soft while the view moves.
+  const CREEP = 40; // the slowest speed, in world units a second: about a quarter of a pixel per frame
+  function glide(v, to, a, least) {
+    const left = v.distanceTo(to);
+    v.lerp(to, left <= least ? 1 : Math.min(1, Math.max(a, least / left)));
+  }
+
+  function frame(ts) {
     requestAnimationFrame(frame);
     clock.update();
     const dt = Math.min(0.05, clock.getDelta());
@@ -538,17 +621,17 @@ async function boot() {
     const now = performance.now();
 
     if (state.zoom !== state.zoomTarget) {
-      state.zoom += (state.zoomTarget - state.zoom) * Math.min(1, dt * (reducedMotion ? 30 : 5));
+      state.zoom += (state.zoomTarget - state.zoom) * Math.min(1, dt * (quality.quick ? 30 : 5));
       if (Math.abs(state.zoomTarget - state.zoom) < 0.002) state.zoom = state.zoomTarget;
     }
     if (state.pick !== state.pickTarget) {
-      const speed = reducedMotion ? 6 : 1.15;
+      const speed = quality.quick ? 6 : 1.15;
       const d = Math.sign(state.pickTarget - state.pick) * dt * speed;
       state.pick = Math.abs(state.pickTarget - state.pick) <= Math.abs(d) ? state.pickTarget : state.pick + d;
     }
     const k = ease(state.pick);
 
-    book.update(now);
+    const turning = book.update(now);
     const openness = book.isOpen();
     // keep the visible part centred: the cover alone, or the whole spread
     book.object.position.x = (-DIM.CW / 2) * (1 - openness);
@@ -565,40 +648,42 @@ async function boot() {
     }
     rig.rotation.set(READ_TILT * k, REST_YAW * (1 - k), rollZ, 'YXZ');
 
-    // pointer parallax: strong on the desk, gentle while reading
-    state.ptr.sx += (state.ptr.x / stage.size.w - 0.5 - state.ptr.sx) * Math.min(1, dt * 2.5);
-    state.ptr.sy += (state.ptr.y / stage.size.h - 0.5 - state.ptr.sy) * Math.min(1, dt * 2.5);
-    const par = reducedMotion ? 0 : 1 - k * 0.85;
-    const hx = (state.ptr.sx + 0.5).toFixed(2);
-    const hy = (state.ptr.sy + 0.5).toFixed(2);
+    // pointer parallax: strong on the desk, gentle (or none) while reading
+    glide(ptr, ptrTo.set(state.ptr.x / stage.size.w - 0.5, state.ptr.y / stage.size.h - 0.5), dt * 2.5, (dt * CREEP) / 320);
+    const [parDesk, parRead] = quality.parallax;
+    const par = parDesk + (parRead - parDesk) * k;
+    const hx = (ptr.x + 0.5).toFixed(2);
+    const hy = (ptr.y + 0.5).toFixed(2);
     if (hx !== foil.x || hy !== foil.y) {
       foil.x = hx;
       foil.y = hy;
-      book.root.style.setProperty('--hx', hx);
-      book.root.style.setProperty('--hy', hy);
+      for (const el of foil.els) {
+        el.style.setProperty('--hx', hx);
+        el.style.setProperty('--hy', hy);
+      }
     }
 
     camPos.lerpVectors(iPos, rPos, k);
     camLook.lerpVectors(iLook, rLook, k);
-    camPos.x += state.ptr.sx * 320 * par;
-    camPos.y -= state.ptr.sy * 160 * par;
+    camPos.x += ptr.x * 320 * par;
+    camPos.y -= ptr.y * 160 * par;
     // glide between poses (focus changes, cover opening) instead of snapping
     const settled = state.pick === state.pickTarget;
-    const a = first || !settled ? 1 : Math.min(1, dt * 5);
-    smoothPos.lerp(camPos, a);
-    smoothLook.lerp(camLook, a);
+    const a = first || !settled ? 1 : dt * (quality.quick ? 30 : 5);
+    glide(smoothPos, camPos, a, dt * CREEP);
+    glide(smoothLook, camLook, a, dt * CREEP);
     camera.position.copy(smoothPos);
     camera.lookAt(smoothLook);
 
-    desk?.update(dt, t);
+    const change = desk ? desk.update(dt, t, quality.ambient[k > 0.5 ? 1 : 0]) : 0;
     if (state.mode === 'intro' && state.pick === 0) {
       // the "pick me up" note sits on the empty part of the pad, just left of the cover
       hintLocal.set(-46, -70, 0);
       book.object.localToWorld(hintLocal);
       labels.hint(true, hintLocal);
     }
-    labels.update();
-    stage.render();
+    const moving = draw(now, { k, openness, roll: rollZ }, turning, change);
+    if (!first) quality.watch(ts, moving, deskAt === now);
     if (first) {
       first = false;
       book.emit('ready');
@@ -618,12 +703,17 @@ async function boot() {
     }
   }
   setProgress(0.97, 'render the first frame');
-  requestAnimationFrame(() => {
-    frame();
+  requestAnimationFrame((ts) => {
+    frame(ts);
+    if (stage.gl) {
+      timeDesk();
+      if (!stage.software) timeAgainAt = performance.now() + 2600; // the loader has gone by then
+      redraw();
+    }
     window.__loader?.done();
     // a beat for "all systems nominal" while the knot dissolves, then fade
     setTimeout(() => loader.classList.add('is-done'), 600);
-    setTimeout(() => window.__loader?.stop(), 1600);
+    setTimeout(closeLoader, 1600);
     if (!desk) setTimeout(pickUp, 600);
     // touch screens see a slice of the desk: say once that it can be dragged
     else if (matchMedia('(pointer: coarse)').matches && !sessionStorage.getItem('nb-look-tip')) {
@@ -636,13 +726,10 @@ async function boot() {
   });
 
   // handy in the console
-  window.__nb = { book, stage, desk, state, pickUp, putDown, rig, eggs };
+  window.__nb = { book, stage, desk, state, pickUp, putDown, rig, eggs, quality };
 }
 
 boot().catch((e) => {
   console.error(e);
-  window.__loader?.fail('coffee machine broke. plain version');
-  document.getElementById('plain').classList.add('is-open');
-  setTimeout(() => loader.classList.add('is-done'), 1600);
-  setTimeout(() => window.__loader?.stop(), 2600);
+  window.__plainInstead('coffee machine broke. plain version'); // in index.html
 });

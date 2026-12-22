@@ -74,24 +74,24 @@ export function createLabels(stage) {
     if (at) hintAt.copy(at);
   }
 
-  function update() {
-    const now = performance.now();
-    for (const b of [...bubbles]) {
-      if (now > b.until) kill(b);
-      else position(b);
-    }
-    if (hintOn) {
-      const s = stage.toScreen(hintAt);
-      hintEl.style.left = s.x.toFixed(1) + 'px';
-      hintEl.style.top = s.y.toFixed(1) + 'px';
-    }
+  function update(now) {
+    for (const b of [...bubbles]) if (now > b.until) kill(b);
+  }
+
+  // the view moved: everything stuck to the desk moves with it
+  function follow() {
+    bubbles.forEach(position);
+    if (!hintOn) return;
+    const s = stage.toScreen(hintAt);
+    hintEl.style.left = s.x.toFixed(1) + 'px';
+    hintEl.style.top = s.y.toFixed(1) + 'px';
   }
 
   function clear() {
     for (const b of [...bubbles]) kill(b);
   }
 
-  return { say, hover, hint, update, clear };
+  return { say, hover, hint, update, follow, clear };
 }
 
 function el(tag, cls) {

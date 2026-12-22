@@ -635,11 +635,13 @@ export function phone() {
     draw(true, `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
     lit = 5;
   };
+  // true when the screen has just gone dark
   g.userData.tick = (dt) => {
-    if (lit > 0) {
-      lit -= dt;
-      if (lit <= 0) draw(false);
-    }
+    if (lit <= 0) return false;
+    lit -= dt;
+    if (lit > 0) return false;
+    draw(false);
+    return true;
   };
   return g;
 }
@@ -1150,21 +1152,19 @@ export function hologram() {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let shape = 0;
   let from = null;
-  let k = 1;
   g.userData.next = () => {
     from = pos.array.slice();
     shape = (shape + 1) % shapes.length;
-    k = 0;
     return shape;
   };
+  // k 0..1: how far the previous shape has melted into the current one
+  g.userData.morph = (k) => {
+    const e = k * k * (3 - 2 * k);
+    const to = shapes[shape];
+    for (let i = 0; i < to.length; i++) pos.array[i] = from[i] + (to[i] - from[i]) * e;
+    pos.needsUpdate = true;
+  };
   g.userData.update = (dt, t) => {
-    if (k < 1) {
-      k = Math.min(1, k + dt / 1.3);
-      const e = k * k * (3 - 2 * k);
-      const to = shapes[shape];
-      for (let i = 0; i < to.length; i++) pos.array[i] = from[i] + (to[i] - from[i]) * e;
-      pos.needsUpdate = true;
-    }
     if (!still) {
       // Gus turns his head left and right; the others just turn
       const goal = shape === 2 ? Math.sin(t * 0.55) * 0.55 : t * 0.32;

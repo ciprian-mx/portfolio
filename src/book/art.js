@@ -88,7 +88,7 @@ export function rosetteURL(word, px = 128, { detail = 1, width = 1, bands } = {}
   if (!cache.has(key)) {
     const c = canvas(px, px);
     drawRosette(c.getContext('2d'), px / 2, px / 2, px / 2 - 2, bands || guilloche(word, detail), { width, steps: Math.min(2000, 300 + px * 1.6) });
-    cache.set(key, `url(${c.toDataURL('image/png')})`);
+    cache.set(key, canvasURL(c));
   }
   return cache.get(key);
 }
@@ -134,7 +134,16 @@ export function barleycornURL({ cell = 44, rows = 4, color = '#000', width = 0.7
   return svgURL(`<svg xmlns="http://www.w3.org/2000/svg" width="${cell}" height="${h}" viewBox="0 0 ${cell} ${h}"><path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"/></svg>`);
 }
 
-export const svgURL = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+/* Generated pictures reach the CSS as short blob: names. As data: URLs they would sit in custom properties as
+   hundreds of KB of text each, and the browser copies that text for every element it restyles. */
+const blobURL = (data, type) => `url(${URL.createObjectURL(new Blob([data], { type }))})`;
+export const svgURL = (svg) => blobURL(svg, 'image/svg+xml');
+export function canvasURL(c) {
+  const raw = atob(c.toDataURL('image/png').split(',')[1]);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return blobURL(bytes, 'image/png');
+}
 
 /* ------------------------------------------------------------------ */
 /* Gus, as a coat of arms: hamster sejant, holding a tomato */

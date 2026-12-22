@@ -100,7 +100,8 @@
 .photo img { display: block; width: 100%; }
 .photo figcaption { font: italic 400 15px/1.28 var(--serif); color: var(--ink-2); padding: 8px 3px 11px; }
 
-/* the holographic thread: colour depends on where the light (your pointer) is */
+/* foil and the holographic thread: the colour depends on where the light (your pointer) is */
+.holo, .holo i, .cv__ros, .cv__title, .cv__sub, .cv__name { --hx: 0.4; --hy: 0.4; }
 .holo {
   display: block;
   overflow: hidden;

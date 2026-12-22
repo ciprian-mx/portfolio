@@ -40,6 +40,7 @@ Node 20.19+ or 22.12+ (Vite 8).
 | `src/book/widgets.js` | Interactive bits on the pages: spy solver, call grader, risk gates, postcards… |
 | `src/book/notebook.js` | The 3D flipbook: page turning, dragging, bookmarks |
 | `src/scene/` | The desk: props, lighting, procedural textures |
+| `src/core/quality.js` | How much detail this computer can take, see below |
 | `src/ui/` | HUD and dial, sounds (synthesised, no files), terminal on the laptop, easter eggs |
 | `src/styles/` | `base.css` holds the palette and type; then the book, pages, folds and HUD |
 | `src/loader/ascii-loader.js` | The ASCII boot screen. Vite inlines it into `index.html`, so it starts before the main bundle arrives; it draws in a Web Worker where the browser allows it |
@@ -55,11 +56,23 @@ Node 20.19+ or 22.12+ (Vite 8).
 - **Portrait on the banknote:** `python tools/engrave.py` redraws it from the photo (needs Pillow, NumPy and SciPy).
 - **Social preview:** with `npm run dev` running, `npm run og` rewrites `public/og.jpg`.
 
+## Keeping it smooth
+
+The notebook is HTML, the desk behind it is WebGL. The desk is the expensive half, so it is only drawn again when something on it changes, and `src/core/quality.js` decides how much of it a computer gets:
+
+| Level | For | What changes |
+| --- | --- | --- |
+| `full` | a real graphics card | everything |
+| `balanced` | integrated graphics | nothing on the desk moves by itself while you read |
+| `light` | slow graphics | no steam, no hologram spin, the view stays still |
+| `still` | no graphics card at all | the desk is a still picture, page turns are short |
+
+It picks a level while loading, then adjusts to the frame rate it really gets. Add `?quality=light` (or another level) to the address to see one.
+
 ## Deploying
 
 `.github/workflows/deploy.yml` builds and publishes to GitHub Pages on every push to `main`.
-One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-If the source is still **Deploy from a branch**, GitHub also publishes the raw source files on every push, and whichever deployment finishes last wins. When the raw files win, the site is an unstyled page with a giant black shape.
+In **Settings → Pages → Build and deployment**, the source has to stay on **GitHub Actions**. With **Deploy from a branch**, GitHub publishes the raw source files instead of the build, and visitors only get the plain-text version.
 
 The build uses relative paths (`base: './'`), so it also works from a custom domain or any sub-folder.
 If the address changes, update the `og:url`, `og:image`, `twitter:image` and `canonical` URLs in `index.html`.

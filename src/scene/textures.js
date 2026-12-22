@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { drawRosette, guilloche } from '../book/art.js';
+import { canvasURL, drawRosette, guilloche } from '../book/art.js';
 
 /* Procedural textures, painted on canvases at load time: no image downloads for the desk. */
 
@@ -321,7 +321,7 @@ export function cssTextures() {
     g.quadraticCurveTo(x + Math.cos(a) * l * 0.6 + (r() - 0.5) * 7, y + Math.sin(a) * l * 0.6 + (r() - 0.5) * 7, x + Math.cos(a) * l, y + Math.sin(a) * l);
     g.stroke();
   }
-  const grain = c.toDataURL('image/png');
+  const grain = canvasURL(c);
 
   // book cloth: warp and weft, each thread lit from above
   const L = 192;
@@ -343,7 +343,7 @@ export function cssTextures() {
     }
   }
   g2.putImageData(img2, 0, 0);
-  const cloth = c2.toDataURL('image/png');
+  const cloth = canvasURL(c2);
 
   // rubber-stamp ink: mostly solid, with speckles where the ink didn't take
   const M = 200;
@@ -360,10 +360,10 @@ export function cssTextures() {
     }
   }
   g3.putImageData(img3, 0, 0);
-  const ink = c3.toDataURL('image/png');
+  const ink = canvasURL(c3);
 
   const root = document.documentElement.style;
-  root.setProperty('--grain', `url(${grain})`);
-  root.setProperty('--cloth', `url(${cloth})`);
-  root.setProperty('--inkmask', `url(${ink})`);
+  root.setProperty('--grain', grain);
+  root.setProperty('--cloth', cloth);
+  root.setProperty('--inkmask', ink);
 }

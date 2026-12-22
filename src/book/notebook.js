@@ -39,7 +39,7 @@ export class Notebook {
    * @param {Face} o.backInside  the static right page glued inside the back cover
    * Face = { cls, html, pops?, folds?: Fold[], mount?(el, book, pops) }   (Fold: see folds.js)
    */
-  constructor({ leaves, backInside, sfx = () => {}, onSpread = () => {}, reducedMotion = false }) {
+  constructor({ leaves, backInside, sfx = () => {}, onSpread = () => {} }) {
     this.N = leaves.length;
     this.specs = leaves;
     this.angle = new Float32Array(this.N);
@@ -47,7 +47,8 @@ export class Notebook {
     this.current = 0; // number of turned leaves = index of the visible spread
     this.sfx = sfx;
     this.onSpread = onSpread;
-    this.reducedMotion = reducedMotion;
+    this.quick = false; // short page turns (quality.js)
+    this.breathing = true; // idle origami keeps moving a little
     this.dirty = true;
     this.listeners = new Set();
     this.models = []; // origami that stands up with its spread
@@ -77,6 +78,7 @@ export class Notebook {
     el.className = `face face--${side} page ${spec.cls || ''}`;
     el.dataset.face = `${i}${side[0]}`;
     el.innerHTML = `<div class="page__in">${spec.html || ''}</div><i class="page__shade"></i><i class="page__cast"></i>`;
+    [el._cast, el._shade] = [el.lastChild, el.lastChild.previousSibling];
     return el;
   }
 
@@ -92,7 +94,7 @@ export class Notebook {
   /* paper models (origami.js) follow their layer's --pop; `idle` ones keep moving a little */
   addModel(layer, model, { idle = false } = {}) {
     model.set(0, 0);
-    this.models.push({ layer, model, idle: idle && !this.reducedMotion, last: 0 });
+    this.models.push({ layer, model, idle, last: 0 });
     return model;
   }
 
@@ -258,8 +260,9 @@ export class Notebook {
       const z = this.zRight(i) + (this.zLeft(i) - this.zRight(i)) * t + Math.sin(a * RAD) * 6;
       const L = this.leafEls[i];
       L.leaf.style.transform = `translateZ(${z.toFixed(2)}px) rotateY(${(-a).toFixed(3)}deg)`;
-      L.leaf.style.setProperty('--shade', (Math.sin(a * RAD) * 0.32).toFixed(3));
-      L.leaf.classList.toggle('is-moving', a > 0.05 && a < 179.95);
+      const shade = a > 0.05 && a < 179.95 ? Math.sin(a * RAD) * 0.32 : 0;
+      setVeil(L.front._shade, shade);
+      setVeil(L.back._shade, shade);
 
       // visibility: hide faces that are completely covered by a flat leaf
       let coveredR = false;
@@ -279,8 +282,8 @@ export class Notebook {
       for (let j = 0; j < i; j++) castR = Math.max(castR, shadowR(A[j]));
       let castL = 0;
       for (let j = i + 1; j < N; j++) castL = Math.max(castL, shadowL(A[j]));
-      L.front.style.setProperty('--cast', castR.toFixed(3));
-      L.back.style.setProperty('--cast', castL.toFixed(3));
+      setVeil(L.front._cast, castR);
+      setVeil(L.back._cast, castL);
 
       // pop-ups stand when their spread is open
       const standF = Math.min(i === 0 ? 1 : A[i - 1] / 180, 1 - t);
@@ -299,7 +302,7 @@ export class Notebook {
     for (let j = 0; j < N; j++) castB = Math.max(castB, shadowR(A[j]));
     const backVis = A[N - 1] > 0.01 && Array.from(A).every((a) => a > 0.01);
     setVis(this.back.page, backVis);
-    this.back.page.style.setProperty('--cast', castB.toFixed(3));
+    setVeil(this.back.page._cast, castB);
     if (this.back.pops) {
       setVis(this.back.pops, backVis);
       setPop(this.back.pops, A[N - 1] / 180);
@@ -379,7 +382,7 @@ export class Notebook {
     if (Math.abs(to - from) < 0.01) return;
     const dist = Math.abs(to - from) / 180;
     let dur = (quick ? 560 : 980) * (0.45 + 0.55 * dist);
-    if (this.reducedMotion) dur = 220;
+    if (this.quick) dur = 220;
     this.anim[i] = { from, to, t0: performance.now() + delay, dur, started: false };
     this.foldFlaps(i);
   }
@@ -420,7 +423,7 @@ export class Notebook {
     for (const m of this.models) {
       if (m.layer.style.visibility === 'hidden') continue;
       const pop = m.layer._pop || 0;
-      if (Math.abs(pop - m.model.t) > 0.001 || m.model.busy || (m.idle && pop > 0 && now - m.last > 32)) {
+      if (Math.abs(pop - m.model.t) > 0.001 || m.model.busy || (m.idle && this.breathing && pop > 0 && now - m.last > 32)) {
         m.model.set(pop, now);
         m.last = now;
       }
@@ -553,9 +556,24 @@ export class Notebook {
   }
 }
 
+/* These run on every frame of a page turn, so they only touch the few elements that change. A variable set on
+   the page itself would make the browser restyle everything printed on it. */
+const STANDING = '.popup, .ori__sh, .wave i'; // what reads --pop
+
 function setPop(layer, v) {
-  layer._pop = easeOut(clamp(v, 0, 1));
-  layer.style.setProperty('--pop', layer._pop.toFixed(3));
+  const pop = easeOut(clamp(v, 0, 1));
+  if (pop === layer._pop) return;
+  layer._pop = pop;
+  layer._standing ??= [...layer.querySelectorAll(STANDING)];
+  for (const el of layer._standing) el.style.setProperty('--pop', pop.toFixed(3));
+}
+
+// the shade on a turning page, and the shadow it throws on the pages beneath it
+function setVeil(el, v) {
+  const o = v < 0.004 ? '0' : v.toFixed(3);
+  if (el._o === o) return;
+  el._o = o;
+  el.style.opacity = o;
 }
 
 function setVis(el, v) {

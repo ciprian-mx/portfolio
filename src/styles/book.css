@@ -1,13 +1,20 @@
 /* ============ the notebook as an object: boards, sheets, edges, bookmarks ============ */
 
+/* What follows the pointer. main.js sets these on the few elements that use them, and nothing inherits them:
+   a variable set on the whole book makes the browser restyle every page on every mouse move. */
+@property --pop { syntax: '<number>'; inherits: false; initial-value: 0; } /* how far a paper model stands up, 0..1 (notebook.js) */
+@property --hx { syntax: '<number>'; inherits: false; initial-value: 0.4; } /* where foil catches the light, 0..1 */
+@property --hy { syntax: '<number>'; inherits: false; initial-value: 0.4; }
+@property --torch-x { syntax: '<length-percentage>'; inherits: false; initial-value: 50%; } /* the torch, on screen */
+@property --torch-y { syntax: '<length-percentage>'; inherits: false; initial-value: 45%; }
+@property --fx { syntax: '<length>'; inherits: false; initial-value: 300px; } /* the torch, on the page */
+@property --fy { syntax: '<length>'; inherits: false; initial-value: 420px; }
+
 .book {
   position: absolute;
   transform-style: preserve-3d;
   -webkit-tap-highlight-color: transparent;
   touch-action: none;
-  /* where the light catches foil and holograms, 0..1; main.js moves it with the pointer */
-  --hx: 0.4;
-  --hy: 0.4;
   --tab-w: 108px;
 }
 .book[data-edge='r'] { cursor: e-resize; }
@@ -103,11 +110,10 @@
   inset: 0;
   pointer-events: none;
   z-index: 7;
+  opacity: 0; /* set while pages turn (notebook.js) */
 }
-.page__shade { background: rgb(6, 14, 14); opacity: var(--shade, 0); }
-.leaf:not(.is-moving) .page__shade { opacity: 0; }
+.page__shade { background: rgb(6, 14, 14); }
 .page__cast {
-  opacity: var(--cast, 0);
   background: linear-gradient(to right, rgba(6, 14, 14, 0.6), rgba(6, 14, 14, 0.2) 30%, rgba(6, 14, 14, 0) 62%);
 }
 .face--back .page__cast {
@@ -284,7 +290,6 @@
   inset: 0;
   pointer-events: none;
   transform: translateZ(0.8px);
-  --pop: 0;
 }
 .pops--back { transform: rotateY(180deg) translateZ(0.8px); }
 .popup {
@@ -314,6 +319,7 @@
   transform-origin: 0 0;
   pointer-events: auto;
 }
+.facet__paper { position: absolute; inset: 0; display: block; font-style: normal; }
 .ori .facet { pointer-events: none; } /* the button under the model takes the click, whatever shape the paper is in */
 .ori__hit {
   position: absolute;
@@ -360,12 +366,8 @@
 .uv svg { display: block; width: 100%; }
 .lights-off .uv {
   visibility: visible;
-  -webkit-mask-image: radial-gradient(circle 210px at var(--fx-r, 300px) var(--fy, 420px), #000 35%, transparent 100%);
-  mask-image: radial-gradient(circle 210px at var(--fx-r, 300px) var(--fy, 420px), #000 35%, transparent 100%);
-}
-.lights-off .face--back .uv {
-  -webkit-mask-image: radial-gradient(circle 210px at var(--fx-l, 300px) var(--fy, 420px), #000 35%, transparent 100%);
-  mask-image: radial-gradient(circle 210px at var(--fx-l, 300px) var(--fy, 420px), #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(circle 210px at var(--fx, 300px) var(--fy, 420px), #000 35%, transparent 100%);
+  mask-image: radial-gradient(circle 210px at var(--fx, 300px) var(--fy, 420px), #000 35%, transparent 100%);
 }
 
 /* the ring: the notebook vanishes for a moment */

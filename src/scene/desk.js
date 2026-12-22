@@ -29,7 +29,7 @@ export function createDesk({ stage, ctx }) {
   const hemi = new THREE.HemisphereLight(0x9db6c4, 0x1c1712, 0.55);
   scene.add(hemi);
   const spot = new THREE.SpotLight(0xffdcae, 5.4, 0, 0.92, 0.9, 0);
-  spot.position.copy(BULB);
+  spot.position.set(BULB.x, BULB.y - 10, BULB.z);
   spot.target.position.set(-60, 0, 120);
   spot.castShadow = true;
   spot.shadow.mapSize.set(2048, 2048);
@@ -38,9 +38,11 @@ export function createDesk({ stage, ctx }) {
   spot.shadow.bias = -0.0004;
   spot.shadow.normalBias = 1.5;
   spot.shadow.radius = 6;
+  spot.shadow.autoUpdate = false; // shadows are only redrawn when something that casts one moves (refreshShadows)
+  spot.shadow.needsUpdate = true;
   scene.add(spot, spot.target);
   const glowLight = new THREE.PointLight(0xffc68a, 1.7, 0, 0);
-  glowLight.position.copy(BULB).add(new THREE.Vector3(0, -180, 0));
+  glowLight.position.copy(spot.position);
   scene.add(glowLight);
   // a faint cold rim from a window we never see, so shadows aren't pitch black
   const rim = new THREE.DirectionalLight(0x6fa3b8, 0.4);
@@ -52,6 +54,8 @@ export function createDesk({ stage, ctx }) {
   torch.shadow.mapSize.set(1024, 1024);
   torch.shadow.camera.near = 200;
   torch.shadow.camera.far = 12000;
+  torch.shadow.autoUpdate = false;
+  torch.shadow.needsUpdate = true;
   scene.add(torch, torch.target);
 
   /* ---------- desk, pad, wall ---------- */
@@ -80,7 +84,6 @@ export function createDesk({ stage, ctx }) {
   const hits = [];
   const items = {};
   const tweens = [];
-  const tickers = [];
 
   function place(obj, x, z, ry = 0, y = MAT_Y) {
     obj.position.set(x, y, z);
@@ -102,6 +105,10 @@ export function createDesk({ stage, ctx }) {
   function tween(dur, fn, done) {
     tweens.push({ t0: performance.now(), dur, fn, done });
   }
+  // The desk is only drawn when it has to be, so whatever changes it says so. 1: the picture, 2: the shadows too
+  let changed = 2;
+  const touch = (n = 2) => (changed = Math.max(changed, n));
+  const later = (ms, fn) => setTimeout(() => (fn(), touch()), ms);
   const worldOf = (obj, dy = 0) => obj.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, dy, 0));
 
   // bulb
@@ -213,6 +220,7 @@ export function createDesk({ stage, ctx }) {
     u.filMat.color.set(on ? 0xffe2a8 : 0x3a2a1a);
     dustPts.visible = on;
     torch.intensity = on ? 0 : 9;
+    touch();
     ctx.onLight?.(on);
   }
 
@@ -260,12 +268,12 @@ export function createDesk({ stage, ctx }) {
       const lines = ['Sip one: neurons online.', 'Sip two: now I understand backprop.', 'Sip three: now I understand everything.', 'Mug empty. Refilling… productivity restored.'];
       ctx.say(lines[Math.min(sips, 4) - 1], worldOf(mug, mug.userData.top + 140));
       if (left === 0) {
-        setTimeout(() => {
+        later(2600, () => {
           sips = 0;
           c.visible = cr.visible = true;
           c.position.y = mug.userData.top - 62;
           cr.position.y = c.position.y + 0.5;
-        }, 2600);
+        });
       }
     },
     laptop() {
@@ -407,6 +415,7 @@ export function createDesk({ stage, ctx }) {
       ctx.sfx('shimmer');
       ctx.egg('holo');
       const i = holo.userData.next();
+      tween(1300, holo.userData.morph);
       ctx.say(['A trefoil knot. It cannot be untied. Neither can my schedule.', 'The loss landscape. The minimum is in there somewhere.', 'Gus, in 2,016 points of light. He approved the budget himself.'][i], worldOf(holo, 130));
     },
     paper() {
@@ -477,11 +486,11 @@ export function createDesk({ stage, ctx }) {
         gus.lookAt(back.x, gus.position.y, back.z);
         run(gus.position.clone(), back, 1700, () => {
           gus.visible = false;
-          setTimeout(() => {
+          later(2500, () => {
             tomato.scale.setScalar(1);
             tomato.visible = true;
             gusBusy = false;
-          }, 2500);
+          });
         });
       });
     });
@@ -526,43 +535,57 @@ export function createDesk({ stage, ctx }) {
   function pointer(x, y) {
     if (lightOn) return;
     const ray = stage.pick(x, y).ray;
-    if (ray.intersectPlane(deskPlane, aim)) torch.target.position.copy(aim);
+    if (!ray.intersectPlane(deskPlane, aim)) return;
+    torch.target.position.copy(aim);
+    touch();
   }
 
   /* ---------- frame ---------- */
+  // What moves by itself: the bulb sways and flickers, steam rises, dust floats, the hologram turns.
+  // None of it moves a shadow, so a step costs one plain picture.
   let lapT = 0;
-  function update(dt, t) {
-    // the bulb sways a little, so the light (and every shadow) breathes
-    const sway = Math.sin(t * 0.55) * 0.018 + Math.sin(t * 0.21) * 0.01;
-    bulbPivot.rotation.z = sway;
+  function drift(dt, t) {
+    bulbPivot.rotation.z = Math.sin(t * 0.55) * 0.018 + Math.sin(t * 0.21) * 0.01;
     bulbPivot.rotation.x = Math.cos(t * 0.43) * 0.012;
-    bulb.updateMatrixWorld(true);
-    const bp = bulb.getWorldPosition(new THREE.Vector3());
-    spot.position.set(bp.x, bp.y - 200, bp.z);
-    glowLight.position.set(bp.x, bp.y - 200, bp.z);
-    if (lightOn) {
-      const flicker = 1 + Math.sin(t * 23) * 0.004 + Math.sin(t * 7.3) * 0.006;
-      spot.intensity = base.spot * flicker;
-    }
-    torch.position.copy(camera.position).add(new THREE.Vector3(260, -120, 0));
+    if (lightOn) spot.intensity = base.spot * (1 + Math.sin(t * 23) * 0.004 + Math.sin(t * 7.3) * 0.006);
     steam.userData.update(t, lightOn ? 1 : 0.35);
     if (dustPts.visible) dustPts.userData.update(t);
     holo.userData.update(dt, t);
-
+    duck.userData.hat.rotation.y = Math.sin(t * 0.7) * 0.05;
     lapT += dt;
     if (lapT > 0.7) {
       lapT = 0;
       lap.userData.tick();
     }
-    phone.userData.tick(dt);
+    touch(1);
+  }
+  drift(0, 0); // the picture they start from, and keep on computers too slow for the rest
+
+  const torchAt = new THREE.Vector3();
+  let driftT = 0;
+  /* fps: how often things may move by themselves (quality.js).
+     Returns what has to be redrawn: 0 nothing, 1 the desk, 2 the desk and its shadows */
+  function update(dt, t, fps) {
+    driftT += dt;
+    if (fps && driftT > 1 / fps - 0.003) {
+      drift(driftT, t);
+      driftT = 0;
+    }
+    if (phone.userData.tick(dt)) touch(1);
     buzzT -= dt;
     if (buzzT < 0) {
       buzzT = 45 + Math.random() * 40;
       buzz(false);
     }
-    duck.userData.hat.rotation.y = Math.sin(t * 0.7) * 0.05;
+    // the torch is held next to your head
+    torchAt.set(camera.position.x + 260, camera.position.y - 120, camera.position.z);
+    if (!lightOn && torchAt.distanceToSquared(torch.position) > 1) {
+      torch.position.copy(torchAt);
+      touch();
+    }
 
     const now = performance.now();
+    if (tweens.length) touch();
     for (let i = tweens.length - 1; i >= 0; i--) {
       const tw = tweens[i];
       const k = Math.min(1, (now - tw.t0) / tw.dur);
@@ -572,13 +595,21 @@ export function createDesk({ stage, ctx }) {
         tw.done?.();
       }
     }
-    for (const f of tickers) f(dt, t);
+    const c = changed;
+    changed = 0;
+    return c;
+  }
+
+  // only the light that is on
+  function refreshShadows() {
+    (lightOn ? spot : torch).shadow.needsUpdate = true;
   }
 
   return {
     MAT_Y,
     restPosition: new THREE.Vector3(-40, MAT_Y + 1, 20),
     update,
+    refreshShadows,
     hitTest,
     click,
     pointer,

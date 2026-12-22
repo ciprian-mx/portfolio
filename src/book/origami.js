@@ -1,10 +1,11 @@
 /*
   Folded paper, made of real DOM polygons.
 
-  A model is a list of 3D points and the facets between them. Each facet is one <i>, cut to shape with
-  clip-path and placed by the matrix that carries its flat outline onto its three corners in space, so
-  it can bend, open and catch the light while it moves. Coordinates are the page's: x right, y down,
-  z up towards the reader.
+  A model is a list of 3D points and the facets between them. Each facet is one <i>, placed by the matrix
+  that carries its flat outline onto its three corners in space, so it can bend, open and catch the light
+  while it moves. The paper inside it is cut to shape with clip-path. (Not the facet itself: cutting an
+  element that also moves in 3D makes the browser mask it again on every frame, which halves the frame rate.)
+  Coordinates are the page's: x right, y down, z up towards the reader.
 */
 
 const LIGHT = norm([0.42, -0.5, 0.76]); // the bulb hangs above the top right corner
@@ -74,16 +75,19 @@ export class PaperModel {
       el.className = 'facet';
       el.style.width = w.toFixed(1) + 'px';
       el.style.height = h.toFixed(1) + 'px';
-      el.style.clipPath = `polygon(${grown.map(([x, y]) => `${(x - x0).toFixed(2)}px ${(y - y0).toFixed(2)}px`).join(',')})`;
+      const paper = document.createElement('i');
+      paper.className = 'facet__paper';
+      paper.style.clipPath = `polygon(${grown.map(([x, y]) => `${(x - x0).toFixed(2)}px ${(y - y0).toFixed(2)}px`).join(',')})`;
       if (sheet) {
-        el.style.backgroundImage = sheet.url;
-        el.style.backgroundSize = `${sheet.w}px ${sheet.h}px`;
-        el.style.backgroundPosition = `${(-x0).toFixed(1)}px ${(-y0).toFixed(1)}px`;
+        paper.style.backgroundImage = sheet.url;
+        paper.style.backgroundSize = `${sheet.w}px ${sheet.h}px`;
+        paper.style.backgroundPosition = `${(-x0).toFixed(1)}px ${(-y0).toFixed(1)}px`;
       }
-      if (f.html) el.innerHTML = f.html;
-      if (f.cls) el.classList.add(...f.cls.split(' '));
+      if (f.html) paper.innerHTML = f.html;
+      if (f.cls) paper.classList.add(...f.cls.split(' '));
+      el.append(paper);
       host.append(el);
-      return { el, p, c: f.c, uv: flat.map(([x, y]) => [x - x0, y - y0]), side: null, back: f.back, k: f.k };
+      return { el, paper, p, c: f.c, uv: flat.map(([x, y]) => [x - x0, y - y0]), side: null, back: f.back, k: f.k };
     });
   }
 
@@ -107,13 +111,12 @@ export class PaperModel {
       const up = dot(n, VIEW) >= 0;
       if (up !== f.side) {
         f.side = up;
-        f.el.classList.toggle('is-back', !up);
-        if (this.sheet) f.el.style.backgroundColor = this.colors[up ? (f.c ?? 0) : (f.back ?? 1)];
+        if (this.sheet) f.paper.style.backgroundColor = this.colors[up ? (f.c ?? 0) : (f.back ?? 1)];
       }
       const lit = Math.max(0, dot(up ? n : n.map((v) => -v), LIGHT));
       const k = f.k ?? (lit - 0.74) * this.contrast; // a facet can bring its own shade
       if (this.sheet) f.el.style.filter = `brightness(${(1 + k * 0.6).toFixed(3)})`;
-      else f.el.style.backgroundColor = shade(this.colors[up ? (f.c ?? 0) : (f.back ?? 1)], k);
+      else f.paper.style.backgroundColor = shade(this.colors[up ? (f.c ?? 0) : (f.back ?? 1)], k);
     }
   }
 }
@@ -251,7 +254,7 @@ export function kirigami(host, { wall, steps, colors, w = 460, h = 250, depth = 
         P.push(
           at(-x, y, hi), at(x, y, hi), at(x, y, lo), at(-x, y, lo),
           at(-x, 0, hi), at(x, 0, hi), // the tread runs back to the wall
-          at(x, y, hi), at(x, 0, hi), at(x, 0, lo), at(x, y, lo), at(-x, y, hi), at(-x, y, lo)
+          at(-x, y, hi), at(-x, 0, hi), at(-x, 0, lo), at(-x, y, lo), at(x, y, hi), at(x, y, lo) // the side towards the spine: the only one you see
         );
       }
       return P;

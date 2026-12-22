@@ -67,6 +67,28 @@
         #loader canvas { animation: none; }
       }
     </style>
+    <script>
+      // When the notebook can't start, visitors get the plain version instead of a loader that never ends.
+      // main.js calls this if something breaks; the listener is for when main.js itself never arrives.
+      window.__plainInstead = function (why) {
+        var show = function () {
+          var boot = window.__loader;
+          var loader = document.getElementById('loader');
+          if (boot) boot.fail(why);
+          document.getElementById('plain').classList.add('is-open');
+          setTimeout(function () { loader.classList.add('is-done'); }, boot ? 1600 : 0);
+          setTimeout(function () {
+            if (boot) boot.stop();
+            loader.hidden = true;
+          }, boot ? 2600 : 0);
+        };
+        if (document.readyState === 'loading') addEventListener('DOMContentLoaded', show);
+        else show();
+      };
+      addEventListener('error', function (e) {
+        if (e.target && e.target.tagName === 'SCRIPT') window.__plainInstead('lost in the post. plain version');
+      }, true); // load errors don't bubble: catch them on the way down
+    </script>
   </head>
   <body>
     <a class="skip" href="#plain">Skip to a plain-text version</a>
