@@ -1,10 +1,14 @@
-/* ============ 3D notebook structure ============ */
+/* ============ the notebook as an object: boards, sheets, edges, bookmarks ============ */
 
 .book {
   position: absolute;
   transform-style: preserve-3d;
   -webkit-tap-highlight-color: transparent;
   touch-action: none;
+  /* where the light catches foil and holograms, 0..1; main.js moves it with the pointer */
+  --hx: 0.4;
+  --hy: 0.4;
+  --tab-w: 108px;
 }
 .book[data-edge='r'] { cursor: e-resize; }
 .book[data-edge='l'] { cursor: w-resize; }
@@ -14,7 +18,7 @@
 .backboard,
 .pops,
 .tab,
-.flap {
+.fold {
   position: absolute;
   transform-style: preserve-3d;
 }
@@ -28,7 +32,7 @@
 }
 .face--back { transform: rotateY(180deg); }
 /* An explicit transform makes Chrome depth-sort the front face against the pop-up layer when hit-testing;
-   without it the page always wins and fold-out flaps can't be clicked. */
+   without it the page always wins and folded sheets can't be clicked. */
 .face--front { transform: translateZ(0); }
 /* the leaf itself is only a 3D container: its empty box must not catch clicks */
 .leaf { pointer-events: none; }
@@ -37,24 +41,35 @@
 
 /* -------- paper -------- */
 .page {
-  --paper: #f4efe3;
-  --paper-2: #ece5d4;
-  --rule: rgba(44, 52, 92, 0.16);
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --fg-2: var(--ink-2);
+  --accent: var(--brass-ink);
+  --hair: rgba(19, 32, 58, 0.2);
+  --shadow: 14, 26, 24;
   overflow: hidden;
-  background-color: var(--paper);
-  background-image:
-    radial-gradient(circle at 1px 1px, var(--rule) 1.05px, transparent 1.4px),
-    var(--grain);
-  background-size: 24px 24px, 256px 256px;
-  background-position: 12px 12px, 0 0;
-  color: var(--ink);
+  background-color: var(--bg);
+  background-image: var(--grain);
+  background-size: 512px 512px;
+  color: var(--fg);
 }
+/* dyed stock, printed in foil */
+.page.is-navy, .page.is-green {
+  --fg: #e9e6d6;
+  --fg-2: #b9c0bd;
+  --accent: var(--foil);
+  --hair: rgba(216, 189, 134, 0.34);
+  --shadow: 3, 8, 10;
+}
+.page.is-navy { --bg: #14223d; }
+.page.is-green { --bg: #133025; }
+
 .page__in {
   position: absolute;
   inset: 0;
-  padding: 44px 46px 40px 52px;
+  padding: 0 46px 0 58px;
 }
-.face--back .page__in { padding: 44px 52px 40px 46px; }
+.face--back .page__in { padding: 0 58px 0 46px; }
 
 /* the gutter: paper curving into the spine */
 .page::after {
@@ -62,14 +77,11 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    linear-gradient(to right, rgba(40, 28, 16, 0.24), rgba(40, 28, 16, 0.07) 22px, rgba(40, 28, 16, 0) 64px),
-    linear-gradient(to left, rgba(255, 255, 255, 0.0), rgba(255, 255, 255, 0) 70%, rgba(255, 250, 235, 0.25));
+  z-index: 4;
+  background: linear-gradient(to right, rgba(var(--shadow), 0.34), rgba(var(--shadow), 0.1) 20px, rgba(var(--shadow), 0) 62px);
 }
 .face--back.page::after {
-  background:
-    linear-gradient(to left, rgba(40, 28, 16, 0.24), rgba(40, 28, 16, 0.07) 22px, rgba(40, 28, 16, 0) 64px),
-    linear-gradient(to right, rgba(255, 255, 255, 0.0), rgba(255, 255, 255, 0) 70%, rgba(255, 250, 235, 0.25));
+  background: linear-gradient(to left, rgba(var(--shadow), 0.34), rgba(var(--shadow), 0.1) 20px, rgba(var(--shadow), 0) 62px);
 }
 /* fore-edge: a thin line so stacked pages read as separate sheets */
 .page::before {
@@ -78,27 +90,28 @@
   inset: 0;
   pointer-events: none;
   z-index: 3;
-  box-shadow: inset -1px 0 0 rgba(120, 100, 70, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(120, 100, 70, 0.2);
+  box-shadow: inset -1px 0 0 rgba(var(--shadow), 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(var(--shadow), 0.2);
 }
 .face--back.page::before {
-  box-shadow: inset 1px 0 0 rgba(120, 100, 70, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(120, 100, 70, 0.2);
+  box-shadow: inset 1px 0 0 rgba(var(--shadow), 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(var(--shadow), 0.2);
 }
+.page.is-navy::before, .page.is-green::before { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
 
 .page__shade,
 .page__cast {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 4;
+  z-index: 7;
 }
-.page__shade { background: rgb(18, 12, 6); opacity: var(--shade, 0); }
+.page__shade { background: rgb(6, 14, 14); opacity: var(--shade, 0); }
 .leaf:not(.is-moving) .page__shade { opacity: 0; }
 .page__cast {
   opacity: var(--cast, 0);
-  background: linear-gradient(to right, rgba(20, 12, 4, 0.55), rgba(20, 12, 4, 0.18) 30%, rgba(20, 12, 4, 0) 62%);
+  background: linear-gradient(to right, rgba(6, 14, 14, 0.6), rgba(6, 14, 14, 0.2) 30%, rgba(6, 14, 14, 0) 62%);
 }
 .face--back .page__cast {
-  background: linear-gradient(to left, rgba(20, 12, 4, 0.55), rgba(20, 12, 4, 0.18) 30%, rgba(20, 12, 4, 0) 62%);
+  background: linear-gradient(to left, rgba(6, 14, 14, 0.6), rgba(6, 14, 14, 0.2) 30%, rgba(6, 14, 14, 0) 62%);
 }
 
 /* lamp light falling across the spread */
@@ -108,17 +121,23 @@
   inset: 0;
   pointer-events: none;
   z-index: 5;
-  background: radial-gradient(120% 90% at 90% 0%, rgba(255, 214, 150, 0.1), rgba(255, 214, 150, 0) 55%),
-    radial-gradient(140% 110% at 50% 40%, rgba(0, 0, 0, 0), rgba(40, 24, 8, 0.08));
+  background: radial-gradient(120% 90% at 90% 0%, rgba(255, 226, 170, 0.13), rgba(255, 226, 170, 0) 55%),
+    radial-gradient(140% 110% at 55% 35%, rgba(0, 0, 0, 0) 40%, rgba(12, 28, 26, 0.13));
 }
 .face--back .page__in::after {
-  background: radial-gradient(120% 90% at 100% 0%, rgba(255, 214, 150, 0.12), rgba(255, 214, 150, 0) 55%),
-    radial-gradient(140% 110% at 50% 40%, rgba(0, 0, 0, 0), rgba(40, 24, 8, 0.1));
+  background: radial-gradient(120% 90% at 100% 0%, rgba(255, 226, 170, 0.14), rgba(255, 226, 170, 0) 55%),
+    radial-gradient(140% 110% at 65% 35%, rgba(0, 0, 0, 0) 40%, rgba(12, 28, 26, 0.16));
 }
 
-/* -------- covers -------- */
-.leaf--cover .face { border-radius: 4px 16px 16px 4px; }
-.leaf--cover .face--back { border-radius: 16px 4px 4px 16px; }
+/* -------- boards, bound in green cloth -------- */
+.leaf--cover .face,
+.backboard {
+  background-color: #133126;
+  background-image: var(--cloth);
+  background-size: 96px 96px;
+}
+.leaf--cover .face { border-radius: 3px 10px 10px 3px; }
+.leaf--cover .face--back { border-radius: 10px 3px 3px 10px; }
 .leaf__edge {
   position: absolute;
   top: 0;
@@ -127,28 +146,23 @@
   height: 100%;
   transform-origin: 0 50%;
   transform: rotateY(90deg);
-  background: linear-gradient(to bottom, #1d2a7c, #26359a 50%, #1d2a7c);
+  background: linear-gradient(to bottom, #0f261d, #1d4436 50%, #0f261d);
   border-radius: 0 3px 3px 0;
 }
-
 .backboard {
-  border-radius: 4px 16px 16px 4px;
-  background: #22308c;
-  background-image: var(--leather);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  border-radius: 3px 10px 10px 3px;
+  box-shadow: inset 0 0 0 1px rgba(216, 189, 134, 0.12);
 }
-.backboard .face--static {
-  backface-visibility: visible;
-}
+.backboard .face--static { backface-visibility: visible; }
 
-/* -------- block edges & spine -------- */
+/* -------- block edges (gilt, like a prayer book) and spine -------- */
 .block {
   position: absolute;
   display: block;
   pointer-events: none;
   backface-visibility: hidden;
-  --cover: #22308c;
-  --paper-edge: repeating-linear-gradient(var(--dir, to bottom), #efe7d3 0 1.3px, #d9cfb6 1.3px 2.6px);
+  --cover: #133126;
+  --paper-edge: repeating-linear-gradient(var(--dir, to bottom), #d9bd84 0 1.3px, #a98750 1.3px 2.6px);
 }
 .block--near {
   top: 100%;
@@ -159,6 +173,7 @@
   background:
     linear-gradient(to bottom, var(--cover) 0 var(--top-board), transparent var(--top-board)),
     linear-gradient(to top, var(--cover) 0 var(--board), transparent var(--board)),
+    linear-gradient(to right, rgba(255, 246, 214, 0), rgba(255, 246, 214, 0.5) 32%, rgba(90, 62, 20, 0.22) 58%, rgba(255, 246, 214, 0.28) 80%, rgba(90, 62, 20, 0.2)),
     var(--paper-edge);
   border-radius: 0 0 3px 3px;
 }
@@ -176,6 +191,7 @@
   background:
     linear-gradient(to right, var(--cover) 0 var(--top-board), transparent var(--top-board)),
     linear-gradient(to left, var(--cover) 0 var(--board), transparent var(--board)),
+    linear-gradient(to bottom, rgba(255, 246, 214, 0.4), rgba(90, 62, 20, 0.2) 40%, rgba(255, 246, 214, 0.3) 70%, rgba(90, 62, 20, 0.2)),
     var(--paper-edge);
 }
 .block--fore.block--l {
@@ -184,6 +200,7 @@
   --dir: to left;
   background:
     linear-gradient(to right, var(--cover) 0 var(--board), transparent var(--board)),
+    linear-gradient(to bottom, rgba(255, 246, 214, 0.4), rgba(90, 62, 20, 0.2) 40%, rgba(255, 246, 214, 0.3) 70%, rgba(90, 62, 20, 0.2)),
     var(--paper-edge);
 }
 .block--spine {
@@ -192,21 +209,22 @@
   left: calc(50% - var(--h));
   width: var(--h);
   transform-origin: 100% 50%;
-  background: linear-gradient(to right, #17226a, #2a3aa6 45%, #1a2575);
-  border-radius: 6px 0 0 6px;
+  background: linear-gradient(to right, #0d221a, #1f4a3a 45%, #10291f);
+  border-radius: 5px 0 0 5px;
   transition: opacity 0.2s;
 }
 
-/* -------- bookmark tabs -------- */
+/* -------- cloth bookmarks: one per section, readable without tilting your head -------- */
 .tab {
-  left: calc(100% - 6px);
-  width: calc(var(--tab-w, 46px) + 6px);
-  height: 74px;
+  left: calc(100% - 8px);
+  width: calc(var(--tab-w) + 8px);
+  height: 58px;
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
   font: inherit;
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 .leaf--cover .tab { display: none; }
 .tab__f,
@@ -215,42 +233,53 @@
   inset: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  padding: 0 0 0 35px;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  background: var(--tab);
-  color: var(--tab-ink);
-  border-radius: 0 10px 10px 0;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  writing-mode: vertical-rl;
-  padding-left: 6px;
-  box-shadow: inset -2px 0 0 rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  background-image: linear-gradient(to right, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0) 10px),
-    linear-gradient(120deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 40%);
-  transition: filter 0.15s;
+  background-color: var(--tab);
+  background-image: linear-gradient(to right, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0) 16px), var(--cloth);
+  background-size: auto, 96px 96px;
+  color: #ead9af;
+  border-radius: 0 3px 3px 0;
+  box-shadow: inset 0 0 0 1px rgba(216, 189, 134, 0.16), inset -4px 0 0 -2.5px rgba(216, 189, 134, 0.75);
+  transition: background-color 0.25s, color 0.25s;
+}
+.tab b {
+  font: 550 14.5px/1 var(--sans);
+  font-stretch: 96%;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
 }
 .tab__b {
   transform: rotateY(180deg);
-  border-radius: 10px 0 0 10px;
-  writing-mode: vertical-lr;
-  transform-origin: 50% 50%;
-  padding-left: 0;
-  padding-right: 6px;
-  background-image: linear-gradient(to left, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0) 10px),
-    linear-gradient(240deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 40%);
+  justify-content: flex-end;
+  padding: 0 35px 0 0;
+  border-radius: 3px 0 0 3px;
+  background-image: linear-gradient(to left, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0) 16px), var(--cloth);
+  box-shadow: inset 0 0 0 1px rgba(216, 189, 134, 0.16), inset 4px 0 0 -2.5px rgba(216, 189, 134, 0.75);
 }
-.tab:hover .tab__f,
-.tab:hover .tab__b,
-.tab:focus-visible .tab__f,
-.tab:focus-visible .tab__b { filter: brightness(1.1) saturate(1.1); }
-.tab:focus-visible { outline: none; }
-.tab:focus-visible .tab__f { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--ink); }
+.tab:hover, .tab:focus-visible { transform: translateX(9px); }
+.tab.is-active { transform: translateX(12px); }
+.tab.is-active .tab__f,
+.tab.is-active .tab__b {
+  background-color: #c9a768;
+  background-image: linear-gradient(to right, rgba(60, 38, 6, 0.45), rgba(60, 38, 6, 0) 18px), linear-gradient(100deg, rgba(255, 246, 214, 0) 30%, rgba(255, 246, 214, 0.5) 52%, rgba(255, 246, 214, 0) 74%);
+  color: #17231c;
+  box-shadow: none;
+}
+.tab.is-active b { font-weight: 680; }
+.tab:focus { outline: none; }
+.tab:focus-visible .tab__f, .tab:focus-visible .tab__b { box-shadow: inset 0 0 0 2.5px var(--foil-hi); }
 
-/* -------- pop-ups (stand up when their spread opens) -------- */
+/* one page at a time (phones): slim tabs with the name running up the side */
+.book.is-single { --tab-w: 40px; }
+.is-single .tab { height: 74px; margin-top: -8px; }
+.is-single .tab__f, .is-single .tab__b { justify-content: center; padding: 0 0 0 8px; }
+.is-single .tab__b { padding: 0 8px 0 0; }
+.is-single .tab b { writing-mode: vertical-rl; font-size: 13.5px; }
+
+/* -------- things that stand on the page -------- */
 .pops {
   inset: 0;
   pointer-events: none;
@@ -268,40 +297,77 @@
 .popup__face {
   position: absolute;
   inset: 0;
-  backface-visibility: hidden;
-}
-.popup__back {
-  position: absolute;
-  inset: 0;
-  transform: rotateY(180deg);
-  backface-visibility: hidden;
-  background: #e8dfca;
 }
 
-/* -------- fold-out flaps -------- */
-.flap {
-  left: 100%;
-  transform-origin: 0 50%;
-  transform: translateZ(1.6px) rotateY(-179.6deg);
-  transition: transform 0.9s cubic-bezier(0.6, 0.02, 0.2, 1);
+/* origami: a point on the page that its facets are measured from */
+.ori {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+.facet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  transform-origin: 0 0;
   pointer-events: auto;
 }
-.flap[data-open='1'] { transform: translateZ(1.6px) rotateY(0deg); }
-.flap--back { left: auto; right: 100%; transform-origin: 100% 50%; transform: translateZ(1.6px) rotateY(179.6deg); }
-.flap--back[data-open='1'] { transform: translateZ(1.6px) rotateY(0deg); }
-.flap__in,
-.flap__out {
+.ori .facet { pointer-events: none; } /* the button under the model takes the click, whatever shape the paper is in */
+.ori__hit {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.ori__hit:focus-visible { outline: 2px solid var(--brass); outline-offset: 4px; border-radius: 3px; }
+/* the soft shadow under it grows as it stands up */
+.ori__sh {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(8, 20, 20, 0.5), rgba(8, 20, 20, 0.18) 60%, rgba(8, 20, 20, 0));
+  opacity: calc(var(--pop) * 0.85);
+  transform: scale(calc(0.6 + var(--pop) * 0.4));
+}
+
+/* -------- lights off: the notebook goes dark except where the torch points -------- */
+/* One beam over the finished picture. (Dimming the 3D parts one by one would flatten them, and a
+   flattened bookmark shows its back through its front.) */
+.lights-off #css3d {
+  -webkit-mask-image: radial-gradient(circle 330px at var(--torch-x, 50%) var(--torch-y, 45%), #000 34%, rgba(0, 0, 0, 0.5) 66%, rgba(0, 0, 0, 0.16) 100%);
+  mask-image: radial-gradient(circle 330px at var(--torch-x, 50%) var(--torch-y, 45%), #000 34%, rgba(0, 0, 0, 0.5) 66%, rgba(0, 0, 0, 0.16) 100%);
+}
+
+/* ink that only shows in the dark, under the torch */
+.uv {
   position: absolute;
   inset: 0;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  z-index: 6;
+  pointer-events: none;
+  visibility: hidden;
 }
-.flap__out {
-  transform: rotateY(180deg);
-  border: 0;
-  padding: 0;
-  margin: 0;
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
+.uv span {
+  position: absolute;
+  display: block;
+  font: italic 400 27px/1.12 var(--serif);
+  color: var(--glow);
+  text-shadow: 0 0 12px rgba(127, 240, 207, 0.65), 0 0 2px rgba(127, 240, 207, 0.9);
+  pointer-events: auto;
 }
+.uv svg { display: block; width: 100%; }
+.lights-off .uv {
+  visibility: visible;
+  -webkit-mask-image: radial-gradient(circle 210px at var(--fx-r, 300px) var(--fy, 420px), #000 35%, transparent 100%);
+  mask-image: radial-gradient(circle 210px at var(--fx-r, 300px) var(--fy, 420px), #000 35%, transparent 100%);
+}
+.lights-off .face--back .uv {
+  -webkit-mask-image: radial-gradient(circle 210px at var(--fx-l, 300px) var(--fy, 420px), #000 35%, transparent 100%);
+  mask-image: radial-gradient(circle 210px at var(--fx-l, 300px) var(--fy, 420px), #000 35%, transparent 100%);
+}
+
+/* the ring: the notebook vanishes for a moment */
+#css3d { transition: opacity 0.7s; }
+.ring-on #css3d { opacity: 0; }

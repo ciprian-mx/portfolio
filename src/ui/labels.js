@@ -13,9 +13,9 @@ export function createLabels(stage) {
   root.append(tag);
 
   const hintEl = el('div', 'pickup-hint is-off');
-  hintEl.innerHTML = `Pick me up!
-    <small>click it · scroll · or press →</small>
-    <svg viewBox="0 0 60 60" aria-hidden="true"><path d="M52 6 C 30 4, 10 18, 12 46"/><path d="M4 36 L 12 47 L 22 38"/></svg>`;
+  hintEl.innerHTML = `Pick me up
+    <small>Click it, scroll,<br>or press the<br>right arrow key</small>
+    <svg viewBox="0 0 52 20" aria-hidden="true"><path d="M1 13C16 3 32 2 49 9"/><path d="m42 3 7.5 6.200L40 12.5"/></svg>`;
   root.append(hintEl);
   const hintAt = new THREE.Vector3();
   let hintOn = false;
@@ -45,7 +45,7 @@ export function createLabels(stage) {
     const w = b.node.offsetWidth;
     const h = b.node.offsetHeight;
     const x = Math.min(stage.size.w - w / 2 - 12, Math.max(w / 2 + 12, s.x));
-    const y = Math.min(stage.size.h - 90, Math.max(h + 30, s.y));
+    const y = Math.min(stage.size.h - 90, Math.max(h + 78, s.y)); // below the name and the notices
     b.node.style.left = x.toFixed(1) + 'px';
     b.node.style.top = y.toFixed(1) + 'px';
     b.node.style.visibility = s.behind ? 'hidden' : '';

@@ -3,24 +3,28 @@
 export const EGGS = [
   { id: 'pickup', name: 'Tutorial complete', hint: 'Pick up the notebook. (Freebie.)' },
   { id: 'lights', name: 'Lights out', hint: 'The bulb has a pull chain.' },
-  { id: 'coffee', name: 'Caffeinated', hint: 'Somebody left a coffee on the desk.' },
+  { id: 'coffee', name: 'Caffeinated', hint: 'There is coffee. Drink it.' },
   { id: 'terminal', name: 'sudo', hint: 'The laptop is still on.' },
-  { id: 'hire', name: 'Excellent decision', hint: 'There’s a command for it in the terminal.' },
+  { id: 'hire', name: 'Excellent decision', hint: 'The terminal has a command.' },
   { id: 'books', name: 'Literature review', hint: 'Judge a book by its cover.' },
   { id: 'duck', name: 'Rubber duck debugging', hint: 'Explain your bug to the duck.' },
-  { id: 'phone', name: 'Ai mâncat?', hint: 'Check the phone. Mum is texting.' },
-  { id: 'gus', name: 'Chief Compute Officer', hint: 'Hamsters can smell tomatoes from far away.' },
-  { id: 'ring', name: 'My precious', hint: 'Something small and golden on the mat.' },
+  { id: 'phone', name: 'Ai mâncat?', hint: 'Check the phone. Mum texted.' },
+  { id: 'gus', name: 'Chief Compute Officer', hint: 'Hamsters can smell tomatoes.' },
+  { id: 'ring', name: 'My precious', hint: 'Small, golden, on the desk.' },
   { id: 'cube', name: 'Already solved', hint: 'Twist the cube a few times.' },
-  { id: 'ball', name: 'Predictable striker', hint: 'Kick the ball on the desk.' },
+  { id: 'ball', name: 'Kick-off', hint: 'An old football wants a kick.' },
   { id: 'paper', name: 'Reviewer 2', hint: 'Somebody crumpled a draft.' },
-  { id: 'konami', name: '↑↑↓↓←→←→BA', hint: 'A pink sticky note knows a code.' },
+  { id: 'holo', name: 'Knot theory', hint: 'Poke the floating knot.' },
+  { id: 'konami', name: 'Up up down down', hint: 'One card on the desk is a code.' },
   { id: 'spy', name: 'Spy catcher', hint: 'Run the solver in Research.' },
-  { id: 'sticker', name: 'Sticker collector', hint: 'Peel a sticker in the Toolbox.' },
-  { id: 'penalty', name: 'Top bins', hint: 'Beat the goalkeeper in Life.' },
+  { id: 'sticker', name: 'Honest label', hint: 'Turn over a label in Toolbox.' },
   { id: 'chef', name: 'Chef’s kiss', hint: 'A recipe is folded into Life.' },
-  { id: 'postcards', name: 'Wish you were here', hint: 'Read the back of every postcard.' },
-  { id: 'end', name: 'The end?', hint: 'Read all the way to the last page.' },
+  { id: 'map', name: 'Gradient ascent', hint: 'One pull opens the route map.' },
+  { id: 'unfold', name: 'Paper engineer', hint: 'Unfold eight different things.' },
+  { id: 'print', name: 'The small print', hint: 'Zoom in on a thin line. Read it.' },
+  { id: 'uv', name: 'Invisible ink', hint: 'Lights off. Search the pages.' },
+  { id: 'postcards', name: 'Wish you were here', hint: 'Read the back of each postcard.' },
+  { id: 'end', name: 'The end?', hint: 'Read to the very last page.' },
 ];
 
 export function createEggs({ hud, audio }) {
@@ -41,7 +45,7 @@ export function createEggs({ hud, audio }) {
       const egg = EGGS.find((e) => e.id === li.dataset.eggItem);
       const got = found.has(egg.id);
       li.classList.toggle('is-found', got);
-      li.querySelector('.egg__name').textContent = got ? egg.name : '? ? ?';
+      li.querySelector('.egg__name').textContent = got ? egg.name : 'Not found yet';
     });
     book.root.querySelectorAll('[data-egg-count]').forEach((n) => (n.textContent = found.size));
   }
@@ -57,7 +61,7 @@ export function createEggs({ hud, audio }) {
     }
     audio.play('egg');
     const all = found.size === EGGS.length;
-    hud.toast(all ? 'All easter eggs found!' : `Easter egg ${found.size} / ${EGGS.length}`, all ? 'You read the whole lab notebook. Gus is impressed.' : egg.name);
+    hud.toast(all ? 'All easter eggs found' : egg.name, all ? 'You read the whole lab notebook. Gus is impressed.' : `Easter egg ${found.size} of ${EGGS.length}`);
     paint();
     listeners.forEach((fn) => fn(id, found.size));
     return true;

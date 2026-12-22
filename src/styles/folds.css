@@ -1,0 +1,164 @@
+/* ============ paper that opens (built by src/book/folds.js) ============ */
+
+.fold {
+  --ease: cubic-bezier(0.55, 0.04, 0.18, 1);
+  --t: 0.95s;
+  --sheet: var(--card);
+  color: var(--ink);
+  pointer-events: auto;
+  cursor: pointer;
+  transform: translateZ(1.6px);
+  transition: transform var(--t) var(--ease);
+}
+.fold__p {
+  position: absolute;
+  transform-style: preserve-3d;
+  transition: transform var(--t) var(--ease);
+}
+.fold__in,
+.fold__face,
+.fold__back,
+.fold__cover {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background-color: var(--sheet);
+  background-image: var(--grain);
+  background-size: 512px 512px;
+}
+.fold__cover {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fold[data-open='1'] .fold__cover { pointer-events: none; }
+.fold__cover:focus { outline: none; }
+.fold__cover:focus-visible { box-shadow: inset 0 0 0 3px var(--brass); }
+
+/* closed paper lies on the page with a thin shadow */
+.fold::before {
+  content: '';
+  position: absolute;
+  inset: 2px -1px -4px 1px;
+  background: rgba(8, 20, 22, 0.3);
+  filter: blur(5px);
+  transform: translateZ(-1px);
+  transition: opacity 0.5s;
+  pointer-events: none;
+}
+.fold--leaf::before, .fold--map::before { display: none; }
+
+/* "this opens" mark, bottom right of every closed sheet */
+.opens {
+  position: absolute;
+  right: 12px;
+  bottom: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 600 13px/1 var(--sans);
+  color: var(--brass-ink);
+}
+.opens svg { width: 16px; height: 16px; }
+.is-inked .opens { color: var(--foil); }
+.fold:hover .opens { text-decoration: underline; text-underline-offset: 3px; }
+
+.fold__x {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  z-index: 3;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--brass-ink);
+  cursor: pointer;
+}
+.fold__x svg { width: 17px; height: 17px; }
+.fold__x:hover { background: rgba(176, 141, 79, 0.2); }
+.fold__x:focus-visible { outline: 2px solid var(--brass); }
+
+/* -------- a leaflet on the outer edge -------- */
+.fold--leaf {
+  left: 100%;
+  transform-origin: 0 50%;
+  transform: translateZ(1.6px) rotateY(-179.6deg);
+}
+.fold--leaf[data-open='1'] { transform: translateZ(3px) rotateY(-4deg); }
+.fold--leaf.fold--on-back { left: auto; right: 100%; transform-origin: 100% 50%; transform: translateZ(1.6px) rotateY(179.6deg); }
+.fold--leaf.fold--on-back[data-open='1'] { transform: translateZ(3px) rotateY(4deg); }
+.fold--leaf .fold__back { transform: rotateY(180deg); }
+.fold--leaf .fold__in { box-shadow: inset 14px 0 18px -14px rgba(8, 20, 22, 0.45), 10px 14px 28px rgba(4, 12, 12, 0.28); }
+.fold--leaf.fold--on-back .fold__in { box-shadow: inset -14px 0 18px -14px rgba(8, 20, 22, 0.45), -10px 14px 28px rgba(4, 12, 12, 0.28); }
+.fold--leaf .fold__cover { box-shadow: inset 0 0 0 1px rgba(19, 32, 58, 0.08), 0 3px 8px rgba(8, 20, 22, 0.24); }
+
+/* once open, a sheet floats a little above the page */
+.fold--letter .fold__face, .fold--gate .fold__back, .fold--gate .fold__in, .fold--strip .fold__face { box-shadow: 0 0 0 0.8px rgba(19, 32, 58, 0.13), 0 12px 26px -8px rgba(4, 12, 12, 0.36); }
+
+/* -------- a letter, folded in three -------- */
+.fold--letter .fold__p { left: 0; width: 100%; height: 100%; }
+.letter__mid { top: 0; }
+.letter__top { bottom: 100%; transform-origin: 50% 100%; transform: translateZ(1.5px) rotateX(-179.6deg); }
+.letter__bot { top: 100%; transform-origin: 50% 0; transform: translateZ(0.8px) rotateX(179.7deg); }
+.fold--letter .fold__back { transform: rotateX(180deg); }
+.fold--letter[data-open='1'] { transform: translateZ(9px); }
+.fold--letter[data-open='1'] .letter__top { transform: translateZ(0) rotateX(-9deg); }
+.fold--letter[data-open='1'] .letter__bot { transform: translateZ(0) rotateX(8deg); transition-delay: 0.16s; }
+.fold--letter[data-open='0'] .letter__top { transition-delay: 0.16s; }
+.letter__blank { background-color: var(--paper-2); }
+/* light catches the panels at different angles, and the creases stay visible */
+.letter__top .fold__face { background-image: linear-gradient(to top, rgba(8, 20, 22, 0.16), rgba(8, 20, 22, 0) 26px), var(--grain); }
+.letter__mid .fold__face { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 30px), linear-gradient(to top, rgba(8, 20, 22, 0.1), rgba(8, 20, 22, 0) 22px), var(--grain); }
+.letter__bot .fold__face { background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 26px), linear-gradient(to top, rgba(8, 20, 22, 0.08), rgba(8, 20, 22, 0)), var(--grain); }
+
+/* -------- a gatefold -------- */
+.fold--gate .gate__d { top: 0; width: 50%; height: 100%; }
+.gate__l { left: 0; transform-origin: 0 50%; transform: translateZ(1px); }
+.gate__r { left: 50%; transform-origin: 100% 50%; transform: translateZ(1px); }
+.fold--gate[data-open='1'] .gate__l { transform: translateZ(1px) rotateY(-164deg); }
+.fold--gate[data-open='1'] .gate__r { transform: translateZ(1px) rotateY(164deg); }
+.fold--gate .fold__back { transform: rotateY(180deg); }
+.gate__l .fold__cover { box-shadow: inset -1px 0 0 rgba(8, 20, 22, 0.22); }
+.gate__l .fold__back { background-image: linear-gradient(to left, rgba(8, 20, 22, 0.02), rgba(8, 20, 22, 0.12)), var(--grain); }
+.gate__r .fold__back { background-image: linear-gradient(to left, rgba(8, 20, 22, 0.14), rgba(8, 20, 22, 0.02)), var(--grain); }
+
+/* -------- a lid -------- */
+.lift__lid { inset: 0; transform-origin: 50% 0; transform: translateZ(1px); }
+.fold--lift[data-open='1'] .lift__lid { transform: translateZ(1px) rotateX(var(--lift, 112deg)); }
+.fold--lift .fold__back { transform: rotateX(180deg); }
+.fold--lift .fold__in { box-shadow: inset 0 10px 14px -10px rgba(8, 20, 22, 0.35); }
+
+/* -------- a concertina -------- */
+.strip__p { top: 0; left: 100%; width: 100%; height: 100%; transform-origin: 0 50%; }
+.strip__p.is-first { left: 0; }
+.strip__p.is-odd { transform: translateZ(0.9px) rotateY(-179.4deg); }
+.strip__p.is-even { transform: translateZ(-0.9px) rotateY(179.4deg); }
+.fold--strip .fold__back { transform: rotateY(180deg); }
+.fold--strip[data-open='1'] .is-first { transform: rotateY(var(--zig, 0deg)); }
+.fold--strip[data-open='1'] .is-odd { transform: rotateY(calc(var(--zig, 0deg) * -2)); }
+.fold--strip[data-open='1'] .is-even { transform: rotateY(calc(var(--zig, 0deg) * 2)); }
+.strip__blank { background-color: var(--paper-2); }
+.strip__p .fold__face { background-image: linear-gradient(to right, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 40%, rgba(8, 20, 22, 0.02) 60%, rgba(8, 20, 22, 0.1)), var(--grain); }
+.strip__p.is-odd .fold__face { background-image: linear-gradient(to right, rgba(8, 20, 22, 0.16), rgba(8, 20, 22, 0.05) 45%, rgba(8, 20, 22, 0.02)), var(--grain); }
+
+/* -------- a map -------- */
+.fold__mapwrap { position: absolute; inset: 0; transform-style: preserve-3d; }
+.fold__map { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+/* the packet slides out from under its cover, opens over the page, and packs itself away again */
+.fold--map .fold__map { visibility: hidden; transition: transform 1.1s var(--ease), visibility 0s 0.9s; }
+.fold--map[data-open='1'] .fold__map { visibility: visible; transform: translate3d(var(--mx, 0), var(--my, 0), 0); transition: transform 1.1s var(--ease), visibility 0s; }
+.fold--map .fold__cover { transition: opacity 0.35s, transform 0.6s var(--ease); transform: translateZ(22px); }
+.fold--map[data-open='1'] .fold__cover { opacity: 0; transform: translateZ(22px) translateY(60px); }
+.fold--map .facet { box-shadow: none; cursor: pointer; }

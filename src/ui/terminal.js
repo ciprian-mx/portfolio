@@ -7,7 +7,7 @@ export function createTerminal({ audio, eggs, actions = {} }) {
   el.hidden = true;
   el.innerHTML = `
     <div class="term__win" role="dialog" aria-modal="true" aria-label="Terminal on Ciprian’s laptop">
-      <div class="term__bar"><i></i><i></i><i></i><span>ciprian@lab: ~/argpart</span><button class="term__x" type="button" aria-label="Close the terminal">✕</button></div>
+      <div class="term__bar"><span>ciprian@lab: ~/argpart</span><button class="term__x" type="button" aria-label="Close the terminal">✕</button></div>
       <div class="term__out" role="log" aria-live="polite"></div>
       <label class="term__in"><span class="term__ps">visitor@lab:~$</span><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type a command, for example help" /></label>
     </div>`;
@@ -37,7 +37,7 @@ export function createTerminal({ audio, eggs, actions = {} }) {
     'todo.txt': '1. finish the experiment\n2. drink water\n3. answer mum ("da, am mâncat")\n4. sleep (optional, see 1)',
     'gus.jpg': `<pre class="term__art">     (\\_/)
     ( •.•)   gus.jpg
-    / >🍅    chief compute officer</pre>`,
+    / >o     chief compute officer</pre>`,
   };
 
   const commands = {
@@ -201,7 +201,7 @@ export function createTerminal({ audio, eggs, actions = {} }) {
     },
     lights() {
       actions.lights?.();
-      print('toggled the bulb. 💡');
+      print('toggled the bulb.');
     },
     clear() {
       out.innerHTML = '';
@@ -229,7 +229,7 @@ export function createTerminal({ audio, eggs, actions = {} }) {
     const [name, ...args] = raw.split(/\s+/);
     const fn = commands[name.toLowerCase()];
     if (fn) await fn(args);
-    else if (/^(hi|hello|salut|buna|hey)$/i.test(name)) print('hello! 👋 type <b>help</b> to see what this laptop can do.');
+    else if (/^(hi|hello|salut|buna|hey)$/i.test(name)) print('hello! type <b>help</b> to see what this laptop can do.');
     else print(`command not found: ${esc(name)}. try <b>help</b>`, 'err');
   }
 
@@ -270,7 +270,10 @@ export function createTerminal({ audio, eggs, actions = {} }) {
     opened = true;
     lastFocus = document.activeElement;
     el.hidden = false;
-    requestAnimationFrame(() => el.classList.add('is-open'));
+    requestAnimationFrame(() => {
+      el.classList.add('is-open');
+      input.focus();
+    });
     if (!out.childElementCount) {
       const d = new Date();
       const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });

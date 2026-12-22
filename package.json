@@ -21,12 +21,9 @@
   },
   "homepage": "https://github.com/ciprian-mx/portfolio#readme",
   "dependencies": {
-    "@fontsource/anton": "^5.3.1",
-    "@fontsource/caveat": "^5.3.1",
-    "@fontsource/instrument-serif": "^5.3.1",
+    "@fontsource-variable/mona-sans": "^5.3.1",
+    "@fontsource/bona-nova": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
-    "@fontsource/space-grotesk": "^5.3.1",
-    "roughjs": "^4.6.6",
     "three": "^0.188.0"
   },
   "devDependencies": {

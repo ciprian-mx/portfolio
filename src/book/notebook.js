@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CSS3DObject } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
+import { buildFold } from './folds.js';
 
 /*
   The notebook is real DOM placed in the 3D scene with CSS3DRenderer, so every page is crisp,
@@ -18,7 +19,7 @@ export const DIM = {
   CH: 868, // cover board height
   DZ: 2.6, // thickness of one paper leaf
   BOARD: 7, // cover board thickness
-  TAB: 46, // bookmark tab width
+  TAB: 108, // how far a bookmark sticks out
 };
 DIM.W = DIM.CW * 2;
 DIM.H = DIM.CH;
@@ -29,14 +30,14 @@ const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) 
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 const RAD = Math.PI / 180;
 
-const INTERACTIVE = 'a, button, input, select, textarea, label, [data-ui], .no-turn, .flap, .tab';
+const INTERACTIVE = 'a, button, input, select, textarea, label, [data-ui], .no-turn, .fold, .tab';
 
 export class Notebook {
   /**
    * @param {object} o
-   * @param {Array} o.leaves  [{ kind:'cover'|'paper', front:Face, back:Face, tab?:{label,color,y,ink} }]
+   * @param {Array} o.leaves  [{ kind:'cover'|'paper', front:Face, back:Face, tab?:{label,color,y} }]
    * @param {Face} o.backInside  the static right page glued inside the back cover
-   * Face = { cls, html, pops?, flap?, mount?(el, book) }
+   * Face = { cls, html, pops?, folds?: Fold[], mount?(el, book, pops) }   (Fold: see folds.js)
    */
   constructor({ leaves, backInside, sfx = () => {}, onSpread = () => {}, reducedMotion = false }) {
     this.N = leaves.length;
@@ -49,6 +50,7 @@ export class Notebook {
     this.reducedMotion = reducedMotion;
     this.dirty = true;
     this.listeners = new Set();
+    this.models = []; // origami that stands up with its spread
 
     this.root = document.createElement('div');
     this.root.className = 'book';
@@ -79,39 +81,19 @@ export class Notebook {
   }
 
   popLayer(spec, side) {
-    if (!spec.pops && !spec.flap) return null;
+    if (!spec.pops && !spec.folds) return null;
     const el = document.createElement('div');
-    el.className = `pops pops--${side}`;
+    el.className = `pops pops--${side} ${spec.dark ? 'is-dark' : ''}`;
     el.innerHTML = spec.pops || '';
-    if (spec.flap) el.appendChild(this.buildFlap(spec.flap, side));
+    for (const f of spec.folds || []) el.append(buildFold(f, side, this));
     return el;
   }
 
-  buildFlap(f, side) {
-    const el = document.createElement('div');
-    el.className = `flap flap--${side} ${f.cls || ''}`;
-    el.style.top = f.y + 'px';
-    el.style.width = f.w + 'px';
-    el.style.height = f.h + 'px';
-    el.innerHTML = `
-      <div class="flap__in">${f.inside}</div>
-      <button class="flap__out" type="button" aria-expanded="false">${f.outside}</button>`;
-    el.dataset.open = '0';
-    const toggle = (open) => {
-      const isOpen = open ?? el.dataset.open !== '1';
-      el.dataset.open = isOpen ? '1' : '0';
-      el.querySelector('.flap__out').setAttribute('aria-expanded', String(isOpen));
-      this.sfx(isOpen ? 'unfold' : 'fold');
-      this.emit('flap', { open: isOpen, el });
-    };
-    el.querySelector('.flap__out').addEventListener('click', (e) => (e.stopPropagation(), toggle(true)));
-    el.querySelector('.flap__in').addEventListener('click', (e) => {
-      if (e.target.closest('a, button:not(.flap__close), [data-ui]')) return;
-      e.stopPropagation();
-      toggle(false);
-    });
-    el._toggle = toggle;
-    return el;
+  /* paper models (origami.js) follow their layer's --pop; `idle` ones keep moving a little */
+  addModel(layer, model, { idle = false } = {}) {
+    model.set(0, 0);
+    this.models.push({ layer, model, idle: idle && !this.reducedMotion, last: 0 });
+    return model;
   }
 
   buildLeaf(spec, i) {
@@ -148,18 +130,28 @@ export class Notebook {
     const tab = document.createElement('button');
     tab.type = 'button';
     tab.className = 'tab';
+    tab.dataset.spread = target;
     tab.style.top = t.y + 'px';
     tab.style.setProperty('--tab', t.color);
-    tab.style.setProperty('--tab-ink', t.ink || '#1b1a17');
     tab.setAttribute('aria-label', `Go to ${t.label}`);
-    tab.innerHTML = `<span class="tab__f">${t.label}</span><span class="tab__b">${t.label}</span>`;
+    tab.innerHTML = `<span class="tab__f"><b>${t.label}</b></span><span class="tab__b"><b>${t.label}</b></span>`;
     tab.addEventListener('click', (e) => {
       e.stopPropagation();
       this.sfx('tab');
       this.emit('tab', { leaf: target, label: t.label });
       this.go(target);
     });
+    (this.tabs ||= []).push(tab);
     return tab;
+  }
+
+  markTab() {
+    for (const t of this.tabs || []) {
+      const on = +t.dataset.spread === this.current;
+      t.classList.toggle('is-active', on);
+      if (on) t.setAttribute('aria-current', 'true');
+      else t.removeAttribute('aria-current');
+    }
   }
 
   buildBack(spec) {
@@ -216,8 +208,9 @@ export class Notebook {
   /* ---------- WebGL shadow stand-ins ---------- */
 
   buildProxies() {
-    const mat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({ color: 0x000000, colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
     mat.shadowSide = THREE.DoubleSide;
+    this.proxyMat = mat;
     this.proxies = new THREE.Group();
     this.proxyLeaves = this.specs.map((spec) => {
       const cover = spec.kind === 'cover';
@@ -236,6 +229,12 @@ export class Notebook {
     back.castShadow = true;
     this.proxies.add(back);
     this.object.add(this.proxies);
+  }
+
+  /* With the lamp off the pages fade where the torch isn't (book.css). The stand-ins turn into a black
+     silhouette behind them, so they fade to black and the desk doesn't show through. */
+  setBacking(on) {
+    this.proxyMat.colorWrite = this.proxyMat.depthWrite = on;
   }
 
   /* ---------- layout ---------- */
@@ -286,8 +285,8 @@ export class Notebook {
       // pop-ups stand when their spread is open
       const standF = Math.min(i === 0 ? 1 : A[i - 1] / 180, 1 - t);
       const standB = Math.min(t, i === N - 1 ? 1 : 1 - A[i + 1] / 180);
-      if (L.popsF) L.popsF.style.setProperty('--pop', easeOut(clamp(standF, 0, 1)).toFixed(3));
-      if (L.popsB) L.popsB.style.setProperty('--pop', easeOut(clamp(standB, 0, 1)).toFixed(3));
+      if (L.popsF) setPop(L.popsF, standF);
+      if (L.popsB) setPop(L.popsB, standB);
 
       // shadow proxy
       const p = this.proxyLeaves[i];
@@ -303,7 +302,7 @@ export class Notebook {
     this.back.page.style.setProperty('--cast', castB.toFixed(3));
     if (this.back.pops) {
       setVis(this.back.pops, backVis);
-      this.back.pops.style.setProperty('--pop', easeOut(A[N - 1] / 180).toFixed(3));
+      setPop(this.back.pops, A[N - 1] / 180);
     }
 
     // block edges
@@ -369,6 +368,7 @@ export class Notebook {
       for (let i = this.current - 1; i >= target; i--) this.animateLeaf(i, 0, k++ * stagger, count > 1 || opts.quick);
     }
     this.current = target;
+    this.markTab();
     this.onSpread(target);
     this.emit('spread', target);
     return true;
@@ -387,8 +387,15 @@ export class Notebook {
   foldFlaps(i) {
     const L = this.leafEls[i];
     for (const layer of [L.popsF, L.popsB]) {
-      layer?.querySelectorAll('.flap[data-open="1"]').forEach((f) => f._toggle(false));
+      layer?.querySelectorAll('.fold[data-open="1"]').forEach((f) => f._toggle(false));
     }
+  }
+
+  /* fold back everything that is open (or only the big sheets that cover other things) */
+  closeFolds(soloOnly = false) {
+    const open = this.root.querySelectorAll(`.fold[data-open="1"]${soloOnly ? '[data-solo="1"]' : ''}`);
+    open.forEach((f) => f._toggle(false));
+    return open.length > 0;
   }
 
   update(now) {
@@ -410,6 +417,14 @@ export class Notebook {
       }
     }
     if (moving || this.dirty) this.apply();
+    for (const m of this.models) {
+      if (m.layer.style.visibility === 'hidden') continue;
+      const pop = m.layer._pop || 0;
+      if (Math.abs(pop - m.model.t) > 0.001 || m.model.busy || (m.idle && pop > 0 && now - m.last > 32)) {
+        m.model.set(pop, now);
+        m.last = now;
+      }
+    }
     return moving;
   }
 
@@ -496,6 +511,7 @@ export class Notebook {
       const target = turnIt ? d.leaf + 1 : d.leaf;
       if (target !== this.current) {
         this.current = target;
+        this.markTab();
         this.onSpread(target);
         this.emit('spread', target);
       }
@@ -503,7 +519,9 @@ export class Notebook {
       return;
     }
     if (pr && !pr.moved && !cancelled) {
-      // a click: the outer part of a page turns it
+      // a click beside an unfolded sheet folds it back first
+      if (this.closeFolds(true)) return;
+      // otherwise the outer part of a page turns it
       const x = pr.p0.x;
       if (pr.side === 'r' && (this.current === 0 || x > DIM.CW + DIM.PW * 0.6)) this.next();
       else if (pr.side === 'l' && x < DIM.CW - DIM.PW * 0.6) this.prev();
@@ -535,6 +553,11 @@ export class Notebook {
   }
 }
 
+function setPop(layer, v) {
+  layer._pop = easeOut(clamp(v, 0, 1));
+  layer.style.setProperty('--pop', layer._pop.toFixed(3));
+}
+
 function setVis(el, v) {
   const s = v ? '' : 'hidden';
   if (el.style.visibility !== s) el.style.visibility = s;
@@ -542,7 +565,7 @@ function setVis(el, v) {
 
 // shadow a lifting leaf throws onto the right/left page beneath it
 function shadowR(a) {
-  return a > 0.01 && a < 90 ? Math.sin(a * 2 * RAD) * 0.55 + (a < 20 ? 0 : 0) : 0;
+  return a > 0.01 && a < 90 ? Math.sin(a * 2 * RAD) * 0.55 : 0;
 }
 function shadowL(a) {
   return a > 90 && a < 179.99 ? Math.sin((180 - a) * 2 * RAD) * 0.55 : 0;

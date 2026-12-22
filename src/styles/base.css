@@ -1,19 +1,31 @@
+/*
+  The palette of a security printer: racing green, navy ink, ledger paper, brass foil.
+  Oxblood is kept for stamps and rejections. --glow is the one colour that emits light, and only
+  things that would glow use it: the hologram, the foil strip and the ultraviolet ink.
+*/
 :root {
-  --ink: #1b1a17;
-  --ink-2: #4a463f;
-  --paper: #f4efe3;
-  --cobalt: #2f3fc4;
-  --blue: #3e4ce0;
-  --coral: #f2726f;
-  --green: #3f8f5c;
-  --yellow: #ffd23f;
-  --red: #e2463b;
-  --pencil: #2c4bd1;
-  --display: 'Anton', Impact, 'Arial Narrow', sans-serif;
-  --serif: 'Instrument Serif', Georgia, serif;
-  --sans: 'Space Grotesk', system-ui, sans-serif;
+  --green: #10281f;
+  --green-2: #1a3d30;
+  --green-3: #24523f;
+  --navy: #13203a;
+  --navy-2: #1d3055;
+  --ink: #13203a;
+  --ink-2: #3b4860;
+  --ink-3: #56627a;
+  --paper: #eceee6;
+  --paper-2: #dfe3d8;
+  --card: #f6f7f2;
+  --brass: #b08d4f;
+  --brass-ink: #765b25;
+  --foil: #d8bd86;
+  --foil-hi: #f3e4be;
+  --ox: #7a2630;
+  --glow: #7ff0cf;
+  --foil-grad: linear-gradient(105deg, #a98549 0%, #d8bd86 22%, #f5e8c6 38%, #cdaa6a 52%, #97743a 70%, #dcc28c 88%, #b8945a 100%);
+
+  --serif: 'Bona Nova', Georgia, 'Times New Roman', serif;
+  --sans: 'Mona Sans Variable', system-ui, 'Segoe UI', sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
-  --hand: 'Caveat', 'Comic Sans MS', cursive;
 }
 
 * { box-sizing: border-box; }
@@ -22,8 +34,8 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #0b0907;
-  color: #efe9dc;
+  background: #070f0c;
+  color: #e6e8dd;
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
@@ -61,18 +73,18 @@ a { color: inherit; }
 }
 #hud > * { pointer-events: auto; }
 
-/* soft vignette + warm grade over the whole scene */
+/* a soft vignette over the whole scene */
 body::after {
   content: '';
   position: fixed;
   inset: 0;
   z-index: 3;
   pointer-events: none;
-  background: radial-gradient(130% 95% at 50% 45%, rgba(0, 0, 0, 0) 55%, rgba(5, 3, 1, 0.55) 100%);
+  background: radial-gradient(130% 95% at 50% 45%, rgba(0, 0, 0, 0) 58%, rgba(2, 8, 6, 0.5) 100%);
 }
 .no-webgl body,
 html.no-webgl {
-  background: radial-gradient(120% 90% at 55% 30%, #6b4428, #2a1a10 70%, #120c08);
+  background: radial-gradient(120% 90% at 55% 30%, #24453a, #12251e 70%, #0a1512);
 }
 
 .skip {
@@ -80,11 +92,11 @@ html.no-webgl {
   left: 12px;
   top: -60px;
   z-index: 50;
-  background: #fff;
-  color: #000;
+  background: var(--card);
+  color: var(--ink);
   padding: 10px 14px;
-  border-radius: 8px;
-  font-weight: 700;
+  border-radius: 3px;
+  font-weight: 600;
 }
 .skip:focus { top: 12px; }
 
@@ -106,91 +118,89 @@ html.no-webgl {
   height: auto;
   clip: auto;
   overflow: auto;
-  padding: 48px max(24px, calc(50vw - 360px));
+  padding: 56px max(24px, calc(50vw - 340px)) 80px;
   background: var(--paper);
   color: var(--ink);
   font-size: 17px;
-  line-height: 1.55;
+  line-height: 1.6;
   touch-action: auto;
 }
-.plain h1 { font-family: var(--display); font-weight: 400; font-size: 48px; margin: 0 0 12px; }
-.plain h2 { font-family: var(--mono); font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; margin: 32px 0 8px; }
+.plain h1 { font: 400 54px/1 var(--serif); letter-spacing: -0.01em; margin: 0 0 16px; }
+.plain h2 { font: 400 28px/1.15 var(--serif); color: var(--green-3); margin: 44px 0 10px; }
+.plain a { color: var(--green-3); text-decoration-color: var(--brass); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.plain li { margin: 6px 0; }
+.plain li::marker { color: var(--brass-ink); }
 
 /* ---------- loader: styled inline in index.html (it must work before this file loads) ---------- */
 
-/* ---------- speech bubbles that follow 3D things ---------- */
+/* ---------- captions that follow things on the desk ---------- */
 .say {
   position: absolute;
   left: 0;
   top: 0;
-  max-width: 300px;
-  padding: 12px 16px 13px;
-  background: #fffdf6;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 12px 17px 13px;
+  background: var(--card);
   color: var(--ink);
-  border-radius: 16px;
-  font-family: var(--hand);
-  font-size: 22px;
-  line-height: 1.12;
+  border-radius: 3px;
+  font: italic 400 19px/1.28 var(--serif);
   white-space: pre-line;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 0 2px rgba(27, 26, 23, 0.9);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42), inset 0 0 0 4px var(--card), inset 0 0 0 5px rgba(176, 141, 79, 0.55);
   transform: translate(-50%, calc(-100% - 14px)) scale(var(--s, 1));
   transform-origin: 50% 100%;
-  animation: say-in 0.28s cubic-bezier(0.2, 1.4, 0.4, 1);
+  animation: say-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 .say::after {
   content: '';
   position: absolute;
   left: 50%;
-  bottom: -9px;
-  width: 16px;
-  height: 16px;
-  background: #fffdf6;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  background: var(--card);
   transform: translateX(-50%) rotate(45deg);
-  box-shadow: 2px 2px 0 rgba(27, 26, 23, 0.9);
 }
-.say.is-out { animation: say-out 0.25s ease forwards; }
-@keyframes say-in { from { opacity: 0; --s: 0.6; } }
-@keyframes say-out { to { opacity: 0; --s: 0.85; } }
+.say.is-out { animation: say-out 0.22s ease forwards; }
+@keyframes say-in { from { opacity: 0; --s: 0.92; } }
+@keyframes say-out { to { opacity: 0; --s: 0.96; } }
 @property --s { syntax: '<number>'; inherits: false; initial-value: 1; }
 
 .hover-tag {
   position: absolute;
   left: 0;
   top: 0;
-  padding: 6px 10px 7px;
-  border-radius: 8px;
-  background: rgba(16, 13, 10, 0.86);
-  color: #f6eedd;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
+  padding: 7px 12px 8px;
+  border-radius: 3px;
+  background: rgba(9, 24, 18, 0.92);
+  color: #b9c3b6;
+  font-size: 13px;
   white-space: nowrap;
   transform: translate(14px, 14px);
   opacity: 0;
   transition: opacity 0.15s;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(216, 189, 134, 0.35);
 }
-.hover-tag b { display: block; font-family: var(--sans); font-size: 13px; letter-spacing: 0; color: #fff; margin-bottom: 1px; }
+.hover-tag b { display: block; font: 400 17px/1.15 var(--serif); color: var(--foil-hi); margin-bottom: 2px; }
 .hover-tag.is-on { opacity: 1; }
 
 .pickup-hint {
   position: absolute;
   left: 0;
   top: 0;
-  color: #fff6e4;
-  font-family: var(--hand);
-  font-size: 30px;
-  line-height: 1;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
-  transform: translate(-10%, -120%) rotate(-6deg);
+  color: var(--foil-hi);
+  font: italic 400 27px/1.05 var(--serif);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75);
+  transform: translate(calc(-100% - 56px), -50%);
   transition: opacity 0.4s;
+  text-align: right;
   white-space: nowrap;
 }
-.pickup-hint svg { position: absolute; left: -54px; top: 26px; width: 60px; height: 60px; overflow: visible; }
-.pickup-hint path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
-.pickup-hint small { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.75; margin-top: 6px; }
+.pickup-hint svg { position: absolute; left: calc(100% + 8px); top: 6px; width: 48px; height: 20px; overflow: visible; }
+.pickup-hint path { fill: none; stroke: var(--foil); stroke-width: 1.6; stroke-linecap: round; }
+.pickup-hint small { display: block; font: 500 14px/1.4 var(--sans); color: #ccd3c4; margin-top: 6px; }
 .pickup-hint.is-off { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
 }

@@ -1,26 +1,16 @@
-import '@fontsource/anton/latin-400.css';
-import '@fontsource/anton/latin-ext-400.css';
-import '@fontsource/instrument-serif/latin-400.css';
-import '@fontsource/instrument-serif/latin-400-italic.css';
-import '@fontsource/instrument-serif/latin-ext-400.css';
-import '@fontsource/instrument-serif/latin-ext-400-italic.css';
-import '@fontsource/space-grotesk/latin-400.css';
-import '@fontsource/space-grotesk/latin-500.css';
-import '@fontsource/space-grotesk/latin-700.css';
-import '@fontsource/space-grotesk/latin-ext-400.css';
-import '@fontsource/space-grotesk/latin-ext-500.css';
-import '@fontsource/space-grotesk/latin-ext-700.css';
+import '@fontsource/bona-nova/latin-400.css';
+import '@fontsource/bona-nova/latin-400-italic.css';
+import '@fontsource/bona-nova/latin-700.css';
+import '@fontsource/bona-nova/latin-ext-400.css';
+import '@fontsource/bona-nova/latin-ext-400-italic.css';
+import '@fontsource/bona-nova/latin-ext-700.css';
+import '@fontsource-variable/mona-sans/wdth.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import '@fontsource/jetbrains-mono/latin-700.css';
-import '@fontsource/jetbrains-mono/latin-ext-500.css';
-import '@fontsource/jetbrains-mono/latin-ext-700.css';
-import '@fontsource/caveat/latin-500.css';
-import '@fontsource/caveat/latin-700.css';
-import '@fontsource/caveat/latin-ext-500.css';
-import '@fontsource/caveat/latin-ext-700.css';
 
 import './styles/base.css';
 import './styles/book.css';
+import './styles/folds.css';
 import './styles/pages.css';
 import './styles/hud.css';
 
@@ -44,12 +34,12 @@ const setProgress = (p, label) => window.__loader?.step(p, label);
 const BOOK_SCALE = 1.3; // a big lab notebook, roughly 20 × 28 cm on a desk where 40 units = 1 cm
 
 async function fontsReady() {
-  const wanted = ['400 20px Anton', '700 20px Caveat', '500 20px "JetBrains Mono"', '400 20px "Space Grotesk"', '400 20px "Instrument Serif"', 'italic 400 20px "Instrument Serif"'];
+  const wanted = ['400 20px "Bona Nova"', '700 20px "Bona Nova"', 'italic 400 20px "Bona Nova"', '500 20px "Mona Sans Variable"', '500 20px "JetBrains Mono"'];
   await Promise.race([Promise.all(wanted.map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 2500))]);
 }
 
 async function boot() {
-  setProgress(0.15, 'load fonts (5 families, 0 regrets)');
+  setProgress(0.15, 'load fonts (3 families, 0 regrets)');
   await fontsReady();
   cssTextures();
   setProgress(0.3, 'spin up WebGL + CSS3D');
@@ -64,8 +54,8 @@ async function boot() {
   const terminal = createTerminal({ audio, eggs, actions: termActions });
 
   /* ---------- the notebook ---------- */
-  const bookCtx = { audio, eggs, hud };
-  setProgress(0.45, 'bind notebook: pages, flaps, pop-ups');
+  const bookCtx = { audio, eggs, hud, isZoomed: () => state.zoomTarget > 1 };
+  setProgress(0.45, 'bind notebook: engrave pages, fold paper');
   const { leaves, backInside } = buildBook(bookCtx);
   const book = new Notebook({
     leaves,
@@ -87,7 +77,7 @@ async function boot() {
   scene.add(rig);
   book.setProjector((x, y) => stage.projectToElement(book.object, DIM.W, DIM.H, x, y));
 
-  setProgress(0.6, 'arrange desk: mug, duck, 1 hamster');
+  setProgress(0.6, 'arrange desk: mug, brass duck, 1 hamster');
   const desk = createDesk({
     stage,
     ctx: {
@@ -99,6 +89,8 @@ async function boot() {
       onLight: (on) => {
         document.documentElement.classList.toggle('lights-off', !on);
         hud.setLight(on);
+        book.setBacking(!on);
+        if (!on) requestAnimationFrame(() => torchOnBook(state.ptr.x, state.ptr.y));
       },
     },
   });
@@ -111,7 +103,7 @@ async function boot() {
   REST.y += DIM.BOARD * BOOK_SCALE; // the back board sits on the mat, not in it
   const REST_YAW = -0.1;
   const READ_TILT = 0.3;
-  const state = { mode: 'intro', pick: 0, pickTarget: 0, focus: 1, roll: 0, flapOpen: false, flapSide: 0, look: { x: 0, z: 0 }, introD: 4000, zoom: 1, zoomTarget: 1, pan: { x: 0, y: 0 }, maxPan: { x: 0, y: 0 }, viewH: 1, ptr: { x: innerWidth / 2, y: innerHeight / 2, sx: 0, sy: 0 } };
+  const state = { mode: 'intro', pick: 0, pickTarget: 0, focus: 1, roll: 0, reach: { l: 0, r: 0 }, look: { x: 0, z: 0 }, introD: 4000, zoom: 1, zoomTarget: 1, pan: { x: 0, y: 0 }, maxPan: { x: 0, y: 0 }, viewH: 1, ptr: { x: innerWidth / 2, y: innerHeight / 2, sx: 0, sy: 0 } };
 
   const AXIS_X = new THREE.Vector3(1, 0, 0);
   // one page at a time on phones and narrow windows, where a whole spread would shrink the text below ~10px
@@ -140,25 +132,30 @@ async function boot() {
     outCenter.set(0, 560 * S, 420 * S);
     let fx = 0;
     if (single() && openness > 0.5) fx = state.focus * (DIM.CW / 2) * S;
-    // an unfolded flap sticks out on one side: slide the view towards it instead of zooming out
-    const flap = state.flapOpen && !single() && openness > 0.5 ? 250 : 0;
-    if (flap) fx += Math.sign(state.flapSide) * (flap / 2) * S;
-    const ang = READ_TILT + 0.27;
+    // an unfolded leaflet reaches past the page: slide the view towards it
+    const wideOpen = openness > 0.5 && !single();
+    const flap = wideOpen ? Math.max(0, Math.max(state.reach.l, state.reach.r) - DIM.TAB) : 0;
+    if (flap) fx += (state.reach.r - state.reach.l > 0 ? 1 : -1) * (flap / 2) * S;
+    const ang = READ_TILT + 0.2;
     dirV.set(0, Math.cos(ang), Math.sin(ang));
     const vfov = (camera.fov * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * stage.size.aspect);
-    const wide = (single() ? DIM.CW + 70 : openness > 0.02 ? DIM.W + DIM.TAB * 2 + 110 + flap : DIM.CW + DIM.TAB * 2 + 160) * S;
-    const tall = (DIM.CH + (single() ? 200 : 150)) * S;
+    const wide = (single() ? DIM.CW + 70 : openness > 0.02 ? DIM.W + DIM.TAB * 2 + 76 + flap : DIM.CW + DIM.TAB * 2 + 160) * S;
+    const tall = (DIM.CH + (single() ? 200 : 132)) * S;
     const D = Math.max(tall / 2 / Math.tan(vfov / 2), wide / 2 / Math.tan(hfov / 2));
     // zoom to read: move closer and let the view slide around the page without leaving it
     const z = state.zoom;
     state.viewH = (2 * (D / z) * Math.tan(vfov / 2)) / S;
     const viewW = state.viewH * stage.size.aspect;
     const pageW = single() || openness < 0.5 ? DIM.CW : DIM.W;
-    state.maxPan.x = Math.max(0, (pageW + 40 - viewW) / 2);
-    state.maxPan.y = Math.max(0, (DIM.CH + 60 - state.viewH) / 2);
+    const room = (k) => ({ x: Math.max(0, (pageW + 40 - viewW * k) / 2), y: Math.max(0, (DIM.CH + 60 - state.viewH * k) / 2) });
+    // the pan is limited by the zoom we are heading for, and held inside what fits on the way there
+    Object.assign(state.maxPan, room(z / state.zoomTarget));
     clampPan();
-    outTarget.copy(outCenter).add(tmpV.set(fx + state.pan.x * S, 0, state.pan.y * S).applyAxisAngle(AXIS_X, READ_TILT));
+    const now = room(1);
+    const px = Math.max(-now.x, Math.min(now.x, state.pan.x));
+    const py = Math.max(-now.y, Math.min(now.y, state.pan.y));
+    outTarget.copy(outCenter).add(tmpV.set(fx + px * S, 0, py * S).applyAxisAngle(AXIS_X, READ_TILT));
     outPos.copy(outTarget).addScaledVector(dirV, D / z);
   }
 
@@ -170,15 +167,21 @@ async function boot() {
     state.pan.y = Math.max(-m.y, Math.min(m.y, state.pan.y));
   }
   const zoomed = () => state.zoomTarget > 1;
-  function setZoom(on) {
+  // where the pointer is on the open notebook, or nothing if it rests somewhere else
+  function pointedAt() {
+    const p = single() ? null : book.project?.(state.ptr.x, state.ptr.y);
+    return p && p.x > 0 && p.x < DIM.W && p.y > 0 && p.y < DIM.CH ? p : null;
+  }
+  // at: a point on the book to bring closer (its page, at its height). Without one, start at the top left
+  function setZoom(on, at) {
     if (on && state.mode !== 'reading') return;
     if (on === zoomed()) return;
     // phones: zoom until the text column fills the screen width (lines stay whole, scroll down to read);
     // wider screens: a generous 1.9x on the spread
     const unzoomedW = state.viewH * state.zoom * stage.size.aspect;
     state.zoomTarget = on ? (single() ? Math.min(2.4, Math.max(1.2, unzoomedW / 540)) : 1.9) : 1;
-    state.pan.x = on && !single() ? -1e4 : 0;
-    state.pan.y = on ? -1e4 : 0; // start reading at the top of the (left) page
+    state.pan.x = on && !single() ? (at && at.x > DIM.CW ? 1e4 : -1e4) : 0;
+    state.pan.y = on ? (at ? at.y - DIM.CH / 2 : -1e4) : 0;
     book.locked = on || state.mode !== 'reading'; // while zoomed, drags move the view instead of turning pages
     hud.setZoom(on);
     audio.play(on ? 'whoosh' : 'slide');
@@ -284,15 +287,15 @@ async function boot() {
       lastSpread = d;
       if (d === book.N) eggs.find('end');
     }
-    if (type === 'flap') {
-      const open = [...book.root.querySelectorAll('.flap[data-open="1"]')];
-      state.flapOpen = open.length > 0;
-      state.flapSide = open.reduce((s, f) => s + (f.classList.contains('flap--back') ? -1 : 1), 0);
+    if (type === 'fold' && d.reach) {
+      if (d.reach < 0) state.reach.l = d.open ? -d.reach : 0;
+      else state.reach.r = d.open ? d.reach : 0;
     }
   });
 
-  hud.onNav((what) => {
+  hud.onNav((what, arg) => {
     if (what === 'next') advance(1);
+    else if (what === 'go') book.go(arg);
     else if (what === 'prev') advance(-1);
     else if (what === 'down') putDown();
     else if (what === 'zoom') setZoom(!zoomed());
@@ -398,8 +401,9 @@ async function boot() {
       e.preventDefault();
       state.pan.y += (k === 'ArrowDown' ? 1 : -1) * 140;
       clampPan();
-    } else if (k === 'z' || k === 'Z') setZoom(!zoomed());
+    } else if (k === 'z' || k === 'Z') setZoom(!zoomed(), pointedAt());
     else if (k === 'Escape') {
+      if (book.closeFolds()) return; // Escape folds paper back first, then zooms out, then puts the book down
       if (zoomed()) setZoom(false);
       else putDown();
     }
@@ -409,7 +413,7 @@ async function boot() {
   let panDrag = null;
   addEventListener('pointerdown', (e) => {
     if (!zoomed() || e.button !== 0 || blocked()) return;
-    if (e.target.closest?.('#hud, a, button, input, label, select, textarea, [data-ui], .flap, .tab')) return;
+    if (e.target.closest?.('#hud, a, button, input, label, select, textarea, [data-ui], .fold, .tab')) return;
     panDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
   });
   addEventListener('pointermove', (e) => {
@@ -477,7 +481,10 @@ async function boot() {
       torchOnBook(e.clientX, e.clientY);
     }
   });
+  const cssLayer = document.getElementById('css3d');
   function torchOnBook(x, y) {
+    cssLayer.style.setProperty('--torch-x', x.toFixed(0) + 'px');
+    cssLayer.style.setProperty('--torch-y', y.toFixed(0) + 'px');
     const p = book.project?.(x, y);
     if (!p) return;
     const r = book.root.style;
@@ -500,7 +507,12 @@ async function boot() {
     }, 3400);
   }
 
-  addEventListener('resize', () => stage.resize());
+  const fit = () => {
+    stage.resize();
+    book.root.classList.toggle('is-single', single());
+  };
+  addEventListener('resize', fit);
+  fit();
 
   /* ---------- frame loop ---------- */
   const clock = new THREE.Timer();
@@ -515,6 +527,7 @@ async function boot() {
   const rLook = new THREE.Vector3();
   const rCenter = new THREE.Vector3();
   const hintLocal = new THREE.Vector3();
+  const foil = { x: '', y: '' };
   let first = true;
 
   function frame() {
@@ -556,6 +569,14 @@ async function boot() {
     state.ptr.sx += (state.ptr.x / stage.size.w - 0.5 - state.ptr.sx) * Math.min(1, dt * 2.5);
     state.ptr.sy += (state.ptr.y / stage.size.h - 0.5 - state.ptr.sy) * Math.min(1, dt * 2.5);
     const par = reducedMotion ? 0 : 1 - k * 0.85;
+    const hx = (state.ptr.sx + 0.5).toFixed(2);
+    const hy = (state.ptr.sy + 0.5).toFixed(2);
+    if (hx !== foil.x || hy !== foil.y) {
+      foil.x = hx;
+      foil.y = hy;
+      book.root.style.setProperty('--hx', hx);
+      book.root.style.setProperty('--hy', hy);
+    }
 
     camPos.lerpVectors(iPos, rPos, k);
     camLook.lerpVectors(iLook, rLook, k);
@@ -571,8 +592,8 @@ async function boot() {
 
     desk?.update(dt, t);
     if (state.mode === 'intro' && state.pick === 0) {
-      // the "pick me up" note sits just right of the cover
-      hintLocal.set(DIM.CW + 120, 150, 30);
+      // the "pick me up" note sits on the empty part of the pad, just left of the cover
+      hintLocal.set(-46, -70, 0);
       book.object.localToWorld(hintLocal);
       labels.hint(true, hintLocal);
     }
@@ -609,7 +630,7 @@ async function boot() {
       setTimeout(() => {
         if (state.mode !== 'intro') return;
         sessionStorage.setItem('nb-look-tip', '1');
-        hud.toast('Psst. Drag the desk', 'There is more desk than screen. Things are hiding.', { icon: '👆', ms: 5200 });
+        hud.toast('Drag the desk', 'There is more desk than screen, and things are hiding.', { ms: 5200, egg: false });
       }, 2600);
     }
   });

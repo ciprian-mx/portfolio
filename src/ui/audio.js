@@ -197,17 +197,6 @@ export function createAudio() {
     type(t) {
       noise(t, 0.02, { f0: 2800 + Math.random() * 2200, q: 2, gain: 0.08 });
     },
-    kick(t) {
-      tone(t, 0.15, { f0: 160, f1: 60, gain: 0.28 });
-      noise(t, 0.04, { type: 'lowpass', f0: 2200, gain: 0.2 });
-    },
-    goal(t) {
-      noise(t, 1.3, { f0: 800, f1: 1300, q: 0.5, gain: 0.11, attack: 0.3 });
-      S.egg(t + 0.1);
-    },
-    miss(t) {
-      tone(t, 0.42, { type: 'triangle', f0: 320, f1: 150, gain: 0.09 });
-    },
     error(t) {
       const out = filt('lowpass', 1300);
       tone(t, 0.12, { type: 'square', f0: 220, gain: 0.05, out });

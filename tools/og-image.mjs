@@ -39,7 +39,7 @@ try {
   await page.goto(url, { waitUntil: 'networkidle0', timeout: 120000 });
   await page.waitForSelector('#loader.is-done', { timeout: 120000 });
   // hide the HUD chrome except the name badge, let the camera settle
-  await page.addStyleTag({ content: '.hud-bottom, .links, .pickup-hint, .toasts { display: none !important; }' });
+  await page.addStyleTag({ content: '.rail, .links, .plaque--open, .pickup-hint, .toasts { display: none !important; }' });
   await new Promise((r) => setTimeout(r, 3500));
   await page.screenshot({ path: out, type: 'jpeg', quality: 86 });
   console.log('wrote', path.relative(process.cwd(), out));

@@ -18,8 +18,8 @@
   // Everything the animation needs lives inside program(): it is stringified into the worker,
   // so it must not use anything from the surrounding scope.
   function program(scope) {
-    // faint, dim, amber, bright, white-hot, ok-green, error-red
-    const PAL = ['#4a3620', '#8a6532', '#eaa95c', '#ffdfa8', '#fff8ea', '#9fe28c', '#ff7a5c'];
+    // guilloche, dark brass, brass, foil, white-hot, glow, error, scan line
+    const PAL = ['#25604b', '#a38c58', '#cfae6e', '#f0dfb2', '#effff8', '#7ff0cf', '#ff9a86', '#3f9c83'];
     const RAMP = '.,:-=+*#%@'; // dark to bright
     const NOISE = '#%&$@*+=/\\<>?!01';
     const SCRAMBLE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=';
@@ -28,8 +28,9 @@
       'everything on the desk is clickable',
       'scroll, drag a page, or press -> to turn',
       'press Z to zoom in and read',
-      'there are 20 easter eggs. a hamster is involved',
-      'the bookmark tabs jump straight to a section',
+      'there are 24 easter eggs. a hamster is involved',
+      'the bookmarks jump straight to a section',
+      'some papers unfold. look for the corner mark',
     ];
     const clock = () => performance.now();
     const later =
@@ -55,6 +56,7 @@
     let color = new Uint8Array(0);
     let zbuf = new Float32Array(0);
     let lumb = new Float32Array(0);
+    let weave = [];
     const born = clock();
     let lastDraw = -1e9;
     let fps = 30;
@@ -193,6 +195,7 @@
       color = new Uint8Array(cols * rows);
       zbuf = new Float32Array((cols - 2) * kh);
       lumb = new Float32Array((cols - 2) * kh);
+      weave = new Array((cols - 2) * kh).fill('');
     }
 
     function resize(m) {
@@ -240,6 +243,26 @@
       const scanY = reduced ? -9 : ((t % 2600) / 2600) * (kh + 8) - 4;
       const dissolve = doneAt >= 0 ? (t - doneAt) / 650 : -1;
 
+      // behind it, the woven line work of a banknote. Flat stretches use ' - . for a third of a row each,
+      // steep ones lean into slashes, so the strands read as curves and not as dots
+      weave.fill('');
+      const strands = narrow ? 4 : 6;
+      const turns = narrow ? 1.5 : 2.5;
+      const curve = (x, k) => {
+        const u = x / kw;
+        const swell = 0.2 + 0.26 * Math.abs(Math.cos(u * Math.PI * turns));
+        return kh * (0.5 + swell * Math.sin(u * Math.PI * 2 * turns + (k / strands) * Math.PI * 2 + s * 0.00025));
+      };
+      for (let k = 0; k < strands; k++) {
+        for (let x = 0; x < kw; x++) {
+          const v = curve(x, k);
+          const y = Math.floor(v);
+          if (y < 0 || y >= kh) continue;
+          const slope = curve(x + 0.5, k) - curve(x - 0.5, k);
+          weave[y * kw + x] = slope > 0.45 ? '\\' : slope < -0.45 ? '/' : "'-."[Math.floor((v - y) * 3)];
+        }
+      }
+
       for (let y = 0; y < kh; y++) {
         const shift = glitching && y === glitchRow ? glitchShift : 0;
         const onScan = y === Math.round(scanY);
@@ -265,11 +288,11 @@
               }
             }
           }
-          if (ch === ' ' && x % 6 === 3 && y % 3 === 1) ch = '.'; // graph paper
+          if (ch === ' ' && weave[y * kw + x]) ch = weave[y * kw + x];
           if (onScan) {
-            if (ch === ' ' || ch === '.') {
+            if (c === 0) {
               ch = '-';
-              c = 0;
+              c = 7;
             } else c = 4;
           }
           if (ch !== ' ') put(x + 1, y + 1, ch, c);
@@ -411,7 +434,7 @@
         reduced = !!m.reduced;
         resize(m);
         log.push({ text: 'power on', state: 'ok', at: t - 1000 });
-        log.push({ text: 'fetch bundle: three.js, 1 hamster', state: 'run', at: t });
+        log.push({ text: 'fetch bundle: three.js, 1 top hat', state: 'run', at: t });
         lastStep = t;
         loop();
       } else if (!ctx) {

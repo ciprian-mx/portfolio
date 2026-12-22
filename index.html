@@ -3,21 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Ciprian-Minodor Mitoceanu · Lab Notebook</title>
+    <title>Ciprian-Minodor Mitoceanu: the lab notebook</title>
     <meta
       name="description"
       content="Ciprian-Minodor Mitoceanu: Computer Science student at the University of Bucharest, NLP researcher, founder of a web agency. A portfolio in the shape of a lab notebook on an ML engineer's desk."
     />
-    <meta name="theme-color" content="#0b0907" />
+    <meta name="theme-color" content="#0b1f18" />
     <meta name="color-scheme" content="dark" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Ciprian-Minodor Mitoceanu · Lab Notebook" />
+    <meta property="og:title" content="Ciprian-Minodor Mitoceanu: the lab notebook" />
     <meta property="og:description" content="Experiments in machine learning, websites and mild chaos. Pick up the notebook." />
     <meta property="og:url" content="https://ciprian-mx.github.io/portfolio/" />
     <meta property="og:image" content="https://ciprian-mx.github.io/portfolio/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="A blue lab notebook on a green cutting mat, surrounded by a laptop, books, a coffee mug and a hamster's tomato." />
+    <meta property="og:image:alt" content="A racing-green lab notebook with a gold foil rosette on a navy leather desk pad, surrounded by cloth-bound books, a brass duck in a top hat and a coffee mug." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://ciprian-mx.github.io/portfolio/og.jpg" />
     <link rel="canonical" href="https://ciprian-mx.github.io/portfolio/" />
@@ -30,7 +30,7 @@
         inset: 0;
         z-index: 40;
         overflow: hidden;
-        background: radial-gradient(90% 80% at 50% 45%, #1f160c 0%, #0c0906 58%, #050403 100%);
+        background: radial-gradient(90% 80% at 50% 45%, #12342a 0%, #0a1f18 56%, #050f0b 100%);
         transition: opacity 0.8s ease, visibility 0.8s;
       }
       #loader canvas {
@@ -38,11 +38,11 @@
         inset: 0;
         width: 100%;
         height: 100%;
-        filter: drop-shadow(0 0 5px rgba(255, 168, 76, 0.4));
+        filter: drop-shadow(0 0 5px rgba(127, 240, 207, 0.3));
         transition: transform 0.8s ease;
         animation: loader-flicker 5s steps(1) infinite;
       }
-      /* CRT: scanlines and a vignette */
+      /* scanlines and a vignette */
       #loader::before,
       #loader::after {
         content: '';
@@ -51,8 +51,8 @@
         z-index: 1;
         pointer-events: none;
       }
-      #loader::before { background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, 0.3) 2px 3px); }
-      #loader::after { background: radial-gradient(120% 95% at 50% 50%, transparent 52%, rgba(0, 0, 0, 0.62)); }
+      #loader::before { background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(2, 10, 8, 0.28) 2px 3px); }
+      #loader::after { background: radial-gradient(120% 95% at 50% 50%, transparent 52%, rgba(2, 8, 6, 0.6)); }
       #loader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
       #loader.is-done canvas { transform: scale(1.04); }
       .loader__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
